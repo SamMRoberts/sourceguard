@@ -182,3 +182,16 @@ The Linux release test suite and the three rule snapshot suites also passed.
   fixture comparison passed again. Two independent macOS arm64 release
   builds produced identical archives and the extracted CLI passed doctor
   and check.
+
+## Phase 5
+
+- E1. All 93 earlier tests passed before implementation. New tests
+  initially failed on the missing mcp command. The first self-scan
+  flagged the JSON-RPC handler at CCN 13. Separate envelope validation
+  and method dispatch restored the gate. All 97 tests, fmt, Clippy,
+  direct and bundled rule suites, JSON and SARIF validation and repeat
+  local and ci self-scans passed. The Python MCP SDK 1.30.0 negotiated
+  2025-11-25 and called all seven tools with matching text and structured
+  data. Its own Python initially shadowed the analyzer venv and correctly
+  produced incomplete. All five previous renderers matched the starting
+  binary on clean, violating and incomplete fixtures.

@@ -202,3 +202,17 @@ approval creation remain fresh. Use rusqlite 0.44.0 and libsqlite3-sys
 behavior on both targets. The lock adds MIT-compatible build tools and
 fallible iterators. Release packaging includes the crate notices. A C
 compiler is needed to build the bundled library.
+
+### E1 — Bounded stdio tools
+
+Evaluated [rmcp](https://github.com/modelcontextprotocol/rust-sdk)
+(Apache-2.0, official Rust SDK) and
+[rust-mcp-sdk](https://github.com/rust-mcp-stack/rust-mcp-sdk)
+(MIT, 1.x maintenance line for the negotiated protocol). Both offer
+stdio and async handlers. Seven synchronous read-only tools need neither
+an async runtime nor additional transports. Use existing Serde JSON and
+the bounded process runner for the
+[MCP tools subset](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
+This keeps the locked dependency graph unchanged. We own negotiation,
+framing and cancellation and must retest against an independent client
+when changing the protocol. Authorization belongs to the launcher.

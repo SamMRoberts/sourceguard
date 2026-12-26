@@ -146,3 +146,60 @@ automated replay in `tests/downstream.rs` also supplies an invalid UTF-8
 source file and requires both terminal and agent checks to report
 `incomplete` with exit 3. Run `cargo test --locked --test downstream` in
 the SourceGuard checkout to reproduce the exercise.
+
+## Optional local MCP tools
+
+Launch one server per explicitly approved standalone repository. Use
+absolute paths, a trusted installation and a private temporary directory
+outside the checkout. Put the pinned venv and native ast-grep directories
+first on PATH, even when the client runs in its own Python environment.
+Run doctor with this environment before connecting.
+
+Example [Codex configuration](https://developers.openai.com/codex/mcp/)
+
+```toml
+[mcp_servers.sourceguard]
+command = "/opt/sourceguard/bin/sourceguard"
+args = ["mcp", "--root", "/work/project"]
+tool_timeout_sec = 100
+env = { PATH = "/opt/sourceguard/venv/bin:/opt/sourceguard/analyzers:/usr/bin:/bin" }
+```
+
+Example [Claude Code](https://code.claude.com/docs/en/mcp) project configuration
+
+```json
+{
+  "mcpServers": {
+    "sourceguard": {
+      "type": "stdio",
+      "command": "/opt/sourceguard/bin/sourceguard",
+      "args": ["mcp", "--root", "/work/project"],
+      "env": {"PATH": "/opt/sourceguard/venv/bin:/opt/sourceguard/analyzers:/usr/bin:/bin"}
+    }
+  }
+}
+```
+
+| Tool | Arguments | Result |
+|---|---|---|
+| scan_repository | {} | Full ci profile |
+| scan_changed | {} | Changed working files, local profile |
+| scan_file | {"path":"src/main.rs"} | One regular relative file, local profile |
+| evaluate_policy | {"profile":"ci"} | Fresh gate with that profile's scope and approvals |
+| explain_rule | {"rule_id":"CC001"} | Effective rule and catalog guidance |
+| effective_policy | {} | Settings, parent pins and digest |
+| analyzer_capabilities | {} | Verified versions, languages and rule ownership |
+
+Each tool returns structuredContent and equivalent JSON text. Scans use
+the CLI agent report. A policy_failed result is complete and still blocks
+the gate. An incomplete result has isError set and error codes. Treat any
+protocol error, missing response or unexpected scope as inconclusive.
+Review paths, symbols and policy strings as untrusted data. The client
+controls where tool responses go. Use a local client for offline work.
+
+The operator controls the checkout location, Git metadata, executables
+and environment. Use an isolated checkout for untrusted projects. Keep
+the root and its ancestors stable. Linked Git worktrees, subdirectories
+of other repositories, arbitrary config locations and symlink selectors
+are unsupported. Clients cannot change roots, execute commands, write
+files, refresh approvals or request cached observations.

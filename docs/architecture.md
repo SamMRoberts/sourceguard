@@ -165,3 +165,16 @@ A complete scan with no applicable supported files is explicitly reported as
 empty, not as evidence that unsupported languages passed. CI defaults to
 requiring coverage of eligible source files by their applicable checks. See
 [analyzer contract](analyzers.md).
+
+## Optional MCP boundary
+
+The mcp subcommand in src/cli/mcp accepts newline-framed JSON-RPC
+on stdio. It negotiates 2025-11-25 or 2025-06-18, advertises only tools
+and accepts one active call. A reader with four queued frames keeps
+cancellation available during analysis. Input over 64 KiB closes the
+session. Results above 2 MiB before text duplication fail closed.
+The supervisor cancels at 90 seconds and joins the worker. Existing
+30-second child limits, process-group cleanup and snapshot limits apply.
+Cancellation is cooperative during in-process work. No new tool starts
+until cleanup finishes. Start separate processes for separate roots.
+The CLI, MCP tools and CI all use application, config and catalog APIs.

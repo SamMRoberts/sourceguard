@@ -68,6 +68,13 @@ fn open_relative(root: &File, path: &Path) -> io::Result<File> {
     }
     Ok(file)
 }
+pub(crate) fn require_file(root: &File, path: &Path) -> Result<(), Error> {
+    selection::validate(path)?;
+    if !open_relative(root, path)?.metadata()?.is_file() {
+        return Err(Error::Path);
+    }
+    Ok(())
+}
 fn stable(before: &Metadata, after: &Metadata) -> bool {
     (
         before.dev(),

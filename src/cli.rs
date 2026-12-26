@@ -1,3 +1,4 @@
+mod mcp;
 mod rules;
 use crate::{
     analyzers::{Tools, process::Process},
@@ -28,6 +29,12 @@ pub struct Cli {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Serve read-only MCP tools on stdio for one explicit --root.
+    #[command(
+        override_usage = "sourceguard mcp --root <ROOT>",
+        after_help = "An explicit root is required. MCP always reads sourceguard.yml there and rejects --config."
+    )]
+    Mcp,
     /// Create a policy without overwriting an existing file.
     Init,
     /// Show the effective policy and verified parents as JSON.
@@ -125,6 +132,11 @@ impl Cli {
         self.execute(&runner)
     }
     fn execute(self, runner: &Process) -> ExitCode {
+        if matches!(self.command, Command::Mcp) && (self.root.is_none() || self.config.is_some()) {
+            return simple(Err(
+                "mcp requires --root and does not accept --config".into()
+            ));
+        }
         let root = match resolve(self.root) {
             Ok(path) => path,
             Err(e) => {
@@ -149,6 +161,7 @@ impl Command {
         let explicit = config.is_some();
         let path = config.unwrap_or_else(|| root.join("sourceguard.yml"));
         match self {
+            Command::Mcp => mcp::serve(root, runner),
             Command::Explain { rule_id } => rules::describe(&path, explicit, Some(&rule_id)),
             Command::Rules(Rules::List) => rules::describe(&path, explicit, None),
             Command::Rules(Rules::Test) => rules::test(runner, explicit),
