@@ -14,6 +14,7 @@ use thiserror::Error;
 
 mod cache;
 pub(crate) mod history;
+pub(crate) mod organization;
 mod storage;
 pub use crate::domain::Category;
 pub(crate) use cache::Cache;

@@ -189,3 +189,14 @@ history.sqlite3 has its own application ID and tables, separate from the
 observation cache. Normal scans and gates never open history. Storage
 shares ownership, symlink, hard link, database and row size checks with
 the cache. A checksummed write and retention run in one transaction.
+
+## Organization reporting
+
+The organization application reads explicit local inputs sequentially
+and projects validated ci results into one ordered summary. It reuses
+the existing scan request for directories, checks the declared coverage
+against the engine plan and validates saved outcomes with the same policy
+gate. Stored history also supplies pinned release and rule digests.
+Terminal, Markdown and JSON share that summary. Human views escape
+source-derived paths. Repository labels and report digests retain
+traceability without reproducing raw source or diagnostics.

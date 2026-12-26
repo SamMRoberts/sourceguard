@@ -26,7 +26,7 @@ impl Distribution {
         self.max = self.max.max(value);
     }
 }
-fn digest(bytes: impl AsRef<[u8]>) -> String {
+pub(super) fn digest(bytes: impl AsRef<[u8]>) -> String {
     Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -132,6 +132,15 @@ pub(crate) struct Record {
     evidence: Evidence,
 }
 impl Record {
+    pub(super) fn matches(&self, policy: &Policy, pins: &Versions) -> bool {
+        let ids = policy.rules.keys().copied();
+        let rules = ast_grep::Rules::selected(ids.clone());
+        self.full
+            && &self.evidence.versions == pins
+            && self.evidence.releases == ids.filter_map(packs::owner).map(String::from).collect()
+            && self.evidence.rule_digest == digest(rules.yaml())
+            && serde_json::to_value(policy).is_ok_and(|v| self.evidence.policy == v)
+    }
     fn summary(&self) -> Value {
         let mut patterns = BTreeMap::<RuleId, usize>::new();
         for f in &self.report.findings {

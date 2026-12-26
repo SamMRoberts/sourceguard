@@ -126,3 +126,15 @@ cognitive and cache integration targets exercise opt-in behavior. Run
 the [performance harness](performance.md) separately in release mode.
 Check fresh, cold and warm output equality before interpreting timings.
 Never use a cached report as the required hosted gate.
+
+## Phase 5
+
+With the pinned analyzer environment run
+`cargo test --locked --test mcp --test history --test organization`.
+Use an independent MCP client to initialize a local stdio session, list
+the seven tools, call each and compare structuredContent to its JSON text.
+Use a fresh private temporary history directory for recording and deleting
+test observations. Compare two equivalent scans, then change one metric.
+Check live and saved organizational inputs, absent and damaged files,
+mismatched pins, expired timestamps and missing prior evidence. Recheck
+the standalone CLI and both required analyzer suites after each change.

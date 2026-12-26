@@ -205,3 +205,14 @@ The Linux release test suite and the three rule snapshot suites also passed.
   zero new, worsened or resolved findings. Fixtures cover policy failures,
   partial and incompatible scans, commit identity, damaged rows, retention,
   checkout isolation and deletion. Ordinary checks ignored corrupt history.
+
+- E3. Tests first failed on the missing organization command. An
+  additional failing fixture caught a missing previous report hiding
+  the current policy failure. Trend errors now preserve current results.
+  Separating policy validation, command routing, projection and human
+  rendering resolved the initial CCN findings. All 106 tests, formatting,
+  Clippy, real analyzer and rule tests, deterministic scans, schema
+  validation, MCP client calls and the Phase 4 comparison passed.
+  Both a live self-scan and saved JSON compared against an E2 export.
+  Mixed repositories, stale and partial results, malformed coverage,
+  incompatible tools, labels and Markdown escaping have fixture coverage.

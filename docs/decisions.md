@@ -229,3 +229,14 @@ canonical report. Reuse baseline comparison on disposable copies.
 Only complete full results can establish resolution. Limit records to
 8 MiB each and storage to 64 MiB. A checksum detects damage and cannot
 authenticate an untrusted database. History never authorizes exceptions.
+
+### E3 — Central policy and named local inputs
+
+Run one selected ci policy across explicitly named directories or accept
+compatible full reports from trusted producers. Preserve the stable v1
+schema. Canonical reports lack timestamps and repository identity, so
+their file times and operator labels are weaker evidence than history
+exports. Never use aggregate output to grant baseline approval. Limit
+hotspots to observed threshold violations and keep language and rule
+labels. Avoid cross-language rankings. A prior report is optional, but
+a requested trend must be available for aggregate success.

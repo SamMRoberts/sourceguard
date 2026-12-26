@@ -6,6 +6,7 @@ Status: All commands in the table are implemented.
 
 | Command | Purpose | Phase |
 |---|---|---|
+| `sourceguard organization NAME=PATH ...` | [Central quality summary](#organization-reporting) | 5 |
 | `sourceguard history --dir DIR record` | [Opt-in historical scans and comparisons](#local-history) | 5 |
 | `sourceguard mcp --root DIR` | [Local read-only stdio tools](coding-agents.md#optional-local-mcp-tools) | 5 |
 | `sourceguard policy` | Show effective JSON settings and verified parent pins | 4 |
@@ -252,3 +253,62 @@ records for the selected checkout, use
 Deletion does not remove exported reports, backups or other checkouts.
 Keep the database and any exports private. They include paths, symbols,
 policy and finding metadata. Store no credentials in policy names.
+
+## Organization reporting
+
+Name each current repository once. A value can be a checkout directory,
+a canonical v1 check JSON file or a completed history export. Directories
+run fresh scans. Supply the central policy explicitly or let the command
+resolve sourceguard.yml in the caller's scan root. Live scans apply that
+policy to every checkout, regardless of the project's local settings.
+
+```sh
+sourceguard organization --config /trusted/sourceguard.yml \
+  api=/work/api ui=/work/ui
+sourceguard organization --config /trusted/sourceguard.yml \
+  api=/reports/api.json ui=/work/ui --previous api=/reports/api-before.json \
+  --format json --max-age-days 7
+sourceguard organization --config /trusted/sourceguard.yml \
+  api=/work/api ui=/reports/ui.json --format markdown
+```
+
+Generate saved inputs with `check --format json` under the same central
+policy or use `history --dir DIR show ID`. Keep exit status alongside
+artifacts. Labels use ASCII letters, digits, dots, underscores and hyphens.
+Supply up to 100 labels, one optional earlier file per label. Paths are
+relative to the invoking directory. Symlink inputs and reports larger
+than 8 MiB are unsupported. The aggregate retains up to 50,000 findings.
+A repository exceeding the remaining budget is reported incomplete.
+
+The summary counts complete nonempty ci repository scans with matching
+policy, rule packs, gate and analyzer pins. Each repository lists findings
+with relative locations and a report ID (SHA-256 of canonical report JSON).
+Recurring counts are distinct repositories per structural rule. Hotspots
+are threshold violations with language, metric rule, value and maximum.
+Compare the same rule within the same language. Findings include visible
+baseline debt. Gate outcomes reflect approved exemptions.
+
+Use --previous for changes in finding count and gate status. Trend inputs
+must cover the same set of languages. When checkout identities exist on
+both sides they must match. A missing or incompatible previous input
+leaves current results visible and marks the trend unavailable.
+
+Current saved inputs expire after 30 days by default. History exports use
+their recorded timestamp. Plain v1 reports have no acquisition timestamp
+or checkout identity, so preserve their modification times and verify
+label assignments when copying them. Previous inputs may be older.
+Reports are evidence from a trusted producer. Their content IDs do not
+authenticate them. Run fresh checks for enforcement.
+
+| Exit | Meaning |
+|---|---|
+| 0 | All current repositories passed and requested trends were available |
+| 1 | At least one policy failure with complete comparable inputs |
+| 2 | Invalid invocation or central configuration |
+| 3 | Missing, stale, incomplete or incompatible input, including requested trends |
+| 130 | Interrupted |
+
+Unavailable evidence takes precedence over a policy failure. Review
+individual states. Empty, partial, unreadable and malformed reports
+cannot establish a pass. No organization report changes a repository
+or baseline or uploads source.

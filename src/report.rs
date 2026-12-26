@@ -1,4 +1,5 @@
 mod agent;
+pub(crate) mod organization;
 pub use agent::agent;
 pub(crate) mod rules;
 pub mod sarif;

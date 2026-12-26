@@ -1,5 +1,6 @@
 mod history;
 mod mcp;
+mod organization;
 mod rules;
 use crate::{
     analyzers::{Tools, process::Process},
@@ -30,6 +31,8 @@ pub struct Cli {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Aggregate named checkouts and saved reports against a central policy.
+    Organization(organization::Organization),
     /// Record and compare local quality history as JSON.
     History(history::History),
     /// Serve read-only MCP tools on stdio for one explicit --root.
@@ -38,12 +41,8 @@ enum Command {
         after_help = "An explicit root is required. MCP always reads sourceguard.yml there and rejects --config."
     )]
     Mcp,
-    /// Create a policy without overwriting an existing file.
-    Init,
-    /// Show the effective policy and verified parents as JSON.
-    Policy,
-    /// Validate the policy and pinned analyzer versions.
-    Doctor,
+    #[command(flatten)]
+    Configuration(Configuration),
     /// Evaluate selected root-relative paths or the whole repository.
     Scan(Scan),
     /// Enforce a profile with both engines (defaults to ci).
@@ -56,6 +55,15 @@ enum Command {
     /// Prepare an approval for a complete repository scan.
     #[command(subcommand)]
     Baseline(Baseline),
+}
+#[derive(Subcommand)]
+enum Configuration {
+    /// Create a policy without overwriting an existing file.
+    Init,
+    /// Show the effective policy and verified parents as JSON.
+    Policy,
+    /// Validate the policy and pinned analyzer versions.
+    Doctor,
 }
 #[derive(Subcommand)]
 enum Rules {
@@ -164,6 +172,7 @@ impl Command {
         let explicit = config.is_some();
         let path = config.unwrap_or_else(|| root.join("sourceguard.yml"));
         match self {
+            Command::Organization(org) => org.run(runner, &path),
             Command::History(history) => history.run(runner, root, &path),
             Command::Mcp => mcp::serve(root, runner),
             Command::Explain { rule_id } => rules::describe(&path, explicit, Some(&rule_id)),
@@ -189,9 +198,17 @@ impl Command {
                 };
                 create(runner, &request, &output)
             }
-            Command::Init => simple(config::init(&path).map_err(|e| e.to_string())),
-            Command::Policy => rules::policy(&path),
-            Command::Doctor => simple(doctor(runner, &path)),
+            Command::Configuration(command) => command.execute(runner, &path),
+        }
+    }
+}
+
+impl Configuration {
+    fn execute(self, runner: &Process, path: &Path) -> ExitCode {
+        match self {
+            Self::Init => simple(config::init(path).map_err(|e| e.to_string())),
+            Self::Policy => rules::policy(path),
+            Self::Doctor => simple(doctor(runner, path)),
         }
     }
 }

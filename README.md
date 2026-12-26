@@ -15,6 +15,12 @@ for the v1 configuration. Use `--config PATH` for an explicit policy path.
 Use `sourceguard policy` to inspect effective rules, profiles, exclusions
 and [pinned shared policies](docs/policy-and-findings.md#shared-policies).
 
+## Optional local integrations
+
+- [Read-only MCP tools](docs/coding-agents.md#optional-local-mcp-tools) serve one approved checkout over stdio.
+- [Quality history](docs/cli-and-ci.md#local-history) records and compares scans in private SQLite storage.
+- [Organization reporting](docs/cli-and-ci.md#organization-reporting) checks named repositories or saved reports against a central policy.
+
 ## Install the analyzers before testing
 
 Use Python 3.14.10, npm with Node 20+, and a trusted absolute PATH.
