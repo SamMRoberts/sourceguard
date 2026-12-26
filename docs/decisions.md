@@ -1,0 +1,49 @@
+# Architecture decision record
+
+Proposed ADRs, accepted as implementation defaults when this starter plan is
+adopted. Changes should document context, alternatives, decision, tradeoffs,
+and migration/compatibility effect. Don't silently change an accepted contract.
+
+| ADR | Decision | Rationale and consequence |
+|---|---|---|
+| 001 | Rust stable single-package CLI/library | Strong typing and distribution; avoid premature crate boundaries |
+| 002 | Lizard and ast-grep as subprocesses | Reuse mature FOSS engines; separate dependencies and version pins; Python runtime needed for Lizard |
+| 003 | SourceGuard owns policy and result schema | Consistent severities/thresholds across tools; requires reliable normalization and exit mapping |
+| 004 | Default CCN >10 error, NLOC >60 / parameters >5 warnings | Reasonable initial guardrails for AI-generated code; calibrate on representative code, not universal quality truth |
+| 005 | Immutable selected-file input, full selected functions | Reproducibility and correct staged scans; introduces snapshot cost |
+| 006 | Fail closed on operational errors | Avoid false pass; installation/coverage failures need actionable diagnostics |
+| 007 | Local-first deterministic reports; no LLM services | Identical engine in CI/local; static remediation is less contextual but predictable |
+| 008 | Approved baseline only after core scanning | Prevent regressions without forcing all legacy debt fixes; identity matching conservative |
+| 009 | Trusted CI policy separate from candidate source | Prevent trivial bypass via policy edits; requires governance and protected workflow |
+| 010 | Proposed MIT license, FOSS-only dependency selection | Permissive distribution model; verify licenses before adopting dependencies |
+| 011 | Defer cache, additional analyzers, MCP and UI | Core enforcement reliability first; avoid speculative infrastructure |
+
+## Open decisions before/within Phase 1
+
+- Confirm SourceGuard license (MIT proposed, Apache-2.0 also viable); do not add
+  a license claiming ownership or invent copyright holder.
+- Select exact compatible Rust MSRV, Python version, Lizard and ast-grep pins and
+  maintained YAML crate after real spike; document evidence in ADR updates.
+- Confirm target language and platform support from real fixtures; don't market
+  unsupported languages. Proposed initial set is Rust, Python, TypeScript.
+- Select exact machine-exchange format after validating metrics/positions and
+  failure codes for the pinned Lizard version. Prefer CSV; XML/API adapter fallback.
+- Define process time/output/file-count defaults based on measurements.
+- Select verified distribution strategy and CI policy protection based on
+  repository ownership and GitHub settings.
+- Name availability, package registry and trademark status are not verified.
+
+## References
+
+- Lizard: https://github.com/terryyin/lizard
+- Lizard CLI: https://github.com/terryyin/lizard/blob/master/docs/cli.rst
+- ast-grep: https://github.com/ast-grep/ast-grep
+- ast-grep CLI: https://ast-grep.github.io/reference/cli.html
+- ast-grep rule testing: https://ast-grep.github.io/reference/cli/test.html
+
+## A1 — bootstrap
+
+The existing LICENSE establishes MIT. Use the installed stable Rust 1.100
+series as the initial minimum and test 1.100.0 in CI. Clap derive (MIT or
+Apache-2.0) provides help, version and argument validation in the single
+package. Cargo.lock fixes dependencies for builds and installs.

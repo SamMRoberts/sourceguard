@@ -1,0 +1,146 @@
+# Architecture and system boundaries
+
+Status: proposed v0.1 design. See [roadmap](roadmap.md) for delivery order and
+[decisions](decisions.md) for rationale. The initial deliverable is a CLI, not a
+service or a GUI.
+
+## Goals and non-goals
+
+SourceGuard detects unacceptable complexity and structural coding anti-patterns
+in local worktrees and CI. It runs the same versioned policy and analyzers in both
+contexts, produces actionable findings, distinguishes policy failures from
+incomplete scans and prevents regressions against approved baselines.
+
+It does not prove safety, detect all design smells, resolve types/data flow,
+replace language linters or run code fixes. Lizard estimates source complexity;
+ast-grep matches syntax. Both remain required in the default full scan.
+
+## Technology stack
+
+| Component | Choice |
+|---|---|
+| Build/runtime | Stable Rust, Cargo, committed Cargo.lock; declare and test MSRV |
+| CLI | Clap derive |
+| Configuration | Serde and a maintained YAML implementation (evaluate serde_yaml alternatives; reject duplicate/unknown keys) |
+| Output | serde_json; dedicated CSV parser for analyzer exchange, SARIF serializer later |
+| Processes | std::process with bounded worker pool; capture streams concurrently, enforce timeout |
+| Parallelism | Bounded subprocess workers initially; Rayon only if profiling justifies CPU-parallel work |
+| Git | Git CLI with argument arrays and NUL-delimited path output |
+| Analyzers | Pinned Lizard (Python runtime) and ast-grep (Rust binary), run as subprocesses |
+| Error handling | Typed domain errors (e.g. thiserror); application context at CLI boundary |
+| Tests | Cargo unit/integration tests, fixture repositories, real pinned analyzer tests |
+| Packaging | GitHub Releases, Homebrew, Cargo; document install and analyzer prerequisites |
+| Future cache | SQLite only after measured need, Phase 4 |
+| License | Proposed MIT for SourceGuard; preserve dependency notices |
+
+Initial supported platforms: macOS (Apple Silicon) and Linux x86_64; Windows is
+not advertised until tested. Rust, Python and TypeScript are the initial rule-pack
+languages, gated on fixture coverage for both analyzers. Expand to others only
+after adapter capability checks. Support may differ by metric and rule.
+
+## Data flow
+
+```mermaid
+flowchart TD
+  CLI[Local CLI or CI] --> A[Application orchestration]
+  A --> C[Resolve config and analyzer versions]
+  A --> G[Resolve Git scope and immutable input snapshot]
+  C --> P[Policy engine]
+  G --> D[Bounded analyzer dispatcher]
+  C --> D
+  D --> L[Lizard adapter]
+  D --> S[ast-grep adapter]
+  L --> N[Normalized metrics and findings]
+  S --> N
+  N --> P
+  P --> B[Optional approved baseline comparison]
+  B --> R[Canonical result]
+  R --> F[Terminal / JSON / Agent / GitHub / SARIF]
+  R --> E[Exit status]
+```
+
+## Proposed initial layout
+
+```text
+Cargo.toml
+Cargo.lock
+AGENTS.md
+docs/
+src/
+  main.rs
+  lib.rs
+  cli/
+  application/
+  domain/              # Metric, Finding, RuleId, Severity, ScanResult
+  config/
+  scope/               # Filesystem/Git scope and snapshot mapping
+  analyzers/
+    mod.rs
+    lizard.rs
+    ast_grep.rs
+    process.rs
+  policy/
+  baseline/            # Phase 2
+  report/
+rules/
+  common/              # Common rule concepts, implemented per language
+  rust/
+  python/
+  typescript/
+rule-tests/
+tests/
+  fixtures/
+  integration/
+.github/workflows/
+sourceguard.yml        # Versioned repository policy
+sgconfig.yml           # ast-grep configuration when bundled rule tests need it
+```
+
+Use a single Cargo package with a reusable library and thin binary until a real
+packaging or independent ownership boundary justifies a workspace. All product and
+binary naming is lowercase `sourceguard`.
+
+## Responsibilities and dependency direction
+
+- **domain:** Plain domain types, stable identifiers and invariants. No process,
+  Git, filesystem, network or presentation dependencies.
+- **config:** Load/version/validate policy and resolve effective rule catalog.
+- **scope:** Enumerate eligible files, classify language, resolve Git refs and
+  stage immutable bytes. Return paths relative to the scan root.
+- **analyzers:** Execute and decode tool-specific output; return typed observations
+  and coverage. Do not decide final severities or baselines.
+- **policy:** Pure conversion of observations into findings, threshold evaluation,
+  severity overrides and gating. Baseline comparison is a separate pure operation.
+- **application:** Coordinate services using explicit interfaces, validate coverage,
+  assemble final result and propagate failure information.
+- **report:** Serialize canonical results; no independent policy evaluation.
+- **cli:** Parse arguments and invoke application. Map outcomes to exit codes only once.
+
+Conceptual interfaces (not a frozen API):
+```rust
+trait Analyzer {
+    fn capabilities(&self) -> AnalyzerCapabilities;
+    fn analyze(&self, input: &ScanInput) -> Result<AnalyzerResult, AnalyzerError>;
+}
+trait ScopeResolver {
+    fn resolve(&self, request: &ScopeRequest) -> Result<ScanInput, ScopeError>;
+}
+```
+
+A process runner is separately injectable for timeout, version, malformed output
+and error tests. Avoid interfaces for trivial pure functions. Store observations
+only for the current scan; no persistence dependency for core functionality.
+
+## Execution invariants
+
+1. Resolve policy, validate rule catalog and verify analyzer versions before scan.
+2. Select and snapshot files once; both engines consume the same bytes.
+3. Collect metrics/matches plus coverage, with bounded time and output.
+4. Evaluate effective policy; normalize and sort by path, range, rule, symbol.
+5. Classify baseline status (if enabled), assemble report, determine exit status.
+6. Clean up temporary data on normal completion and errors.
+
+A complete scan with no applicable supported files is explicitly reported as
+empty, not as evidence that unsupported languages passed. CI defaults to
+requiring coverage of eligible source files by their applicable checks. See
+[analyzer contract](analyzers.md).

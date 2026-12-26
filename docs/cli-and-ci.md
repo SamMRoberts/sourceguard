@@ -1,0 +1,144 @@
+# CLI, Git scopes and CI/CD integration
+
+Status: proposed command contract. Commands are delivered incrementally.
+
+## CLI surface
+
+| Command | Purpose | Phase |
+|---|---|---|
+| `sourceguard init` | Write default policy; don't overwrite | 1 |
+| `sourceguard scan` | Full root scan; findings report | 1 |
+| `sourceguard scan src/file.rs` | Scan explicit in-root path(s) | 1 |
+| `sourceguard scan --only complexity` | Lizard checks only, clearly limited | 1 |
+| `sourceguard scan --only antipatterns` | ast-grep checks only, clearly limited | 1 |
+| `sourceguard scan --format json` | Canonical machine report | 1 |
+| `sourceguard check --profile ci` | Apply CI scope and enforce gate | 2 |
+| `sourceguard scan --changed` | Current uncommitted changes | 2 |
+| `sourceguard scan --staged` | Index contents, not working files | 2 |
+| `sourceguard scan --base origin/main` | Changes since merge-base with HEAD | 2 |
+| `sourceguard baseline create` | Explicit full-scan baseline | 2 |
+| `sourceguard scan --format github` | Escaped workflow annotations | 2 |
+| `sourceguard scan --format sarif` | SARIF 2.1.0 | 2 |
+| `sourceguard scan --format agent` | Compact agent-oriented findings | 3 |
+| `sourceguard rules test` | Execute declarative rule regression suite | 3 |
+| `sourceguard explain CC001` | Rule intent, examples, known limitations | 3 |
+| `sourceguard doctor` | Version/runtime/config diagnostic, no scanning | 1 |
+
+Common flags: --root, --config, --profile, --format, --output, --only; reject
+contradictory scopes/options. Default `scan` is repository scope unless a profile
+or explicit scope selects otherwise. `check` enforces selected profile, defaults
+to CI when unspecified. Both commands use the same policy evaluator and exit
+contract: scan is not silently report-only. Explicit narrower scopes are
+reported, and do not qualify as the full required CI check.
+
+## Exit contract
+
+| Code | Meaning |
+|---:|---|
+| 0 | Complete scan; no gating findings |
+| 1 | Complete scan; policy threshold breached |
+| 2 | Invalid CLI, configuration, required baseline or toolchain |
+| 3 | Incomplete scan: I/O, Git, tool failure, timeout, invalid output |
+| 130 | Interrupted when safely representable on platform |
+
+Incomplete takes precedence over findings. Report any partial findings as
+partial. Never turn analyzer failures into zero. Machine formats must emit one
+well-formed document (except GitHub commands); diagnostics go to stderr. Failed
+output write is itself an operational failure; stdout isn't assumed durable.
+
+## Git-aware scope definitions
+
+All Git commands use the resolved repository/worktree and never mutate it.
+Resolve refs as commits and parse NUL-delimited Git output. Handle spaces,
+renames, deleted files, untracked files and non-UTF-8 names deliberately.
+
+| Scope | Files | Bytes to analyze |
+|---|---|---|
+| repository | Eligible tracked plus nonignored untracked source | Working tree snapshot |
+| explicit | Requested eligible in-root files/directories | Working tree snapshot |
+| changed | Union of staged, unstaged and nonignored untracked additions/modifications | Working tree snapshot |
+| staged | Added/modified/renamed index entries relative to HEAD (empty tree for initial commit) | Git index blobs, not worktree |
+| base REF | Added/modified/renamed from merge-base(REF, HEAD) to HEAD | HEAD commit tree blobs |
+
+Renames scan destination; deletions are metadata, not source to scan. Exclude
+ignored untracked files by default; tracked files remain eligible unless policy
+explicitly excludes them. Submodules are not recursively scanned by default.
+No automatic shallow clone fallback to full-scan for an unresolved base; provide
+clear fetch guidance. No Git repository: repository/explicit filesystem scanning
+may work; Git-only scopes fail clearly. Filter resolved paths using one shared
+language/exclusion policy; don't let the two analyzers independently rediscover
+different scopes.
+
+Stage or copy selected bytes into a private immutable-for-scan temp directory,
+map analyzer paths back to repo-relative paths, and prevent symlink traversal.
+Check snapshot consistency when worktree files change while being read; report
+an incomplete scan rather than silently analyze mixed revisions. Scan entire
+selected files/functions; changed-line-only filtering is explicitly out of MVP.
+This prevents a changed function's violation from being missed just because its
+starting line is outside the diff. Full repository CI remains authoritative.
+
+## GitHub Actions contract (Phase 2)
+
+Target workflow sketch. Installation is deliberately a placeholder until the
+release/bootstrap mechanism exists. Do not commit this as a runnable required
+check before replacing the placeholder. Pin action versions to reviewed commit
+SHAs, analyzer artifacts to checksums, and SourceGuard to a version.
+
+```yaml
+name: SourceGuard
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4 # replace with reviewed full SHA
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install verified toolchain
+        run: |
+          echo "Replace with pinned SourceGuard + Lizard + ast-grep installation"
+          exit 1
+      - name: Evaluate policy
+        run: sourceguard check --profile ci --format github
+```
+
+Use a required check named SourceGuard / quality via rulesets or branch protection
+when repository settings permit. No `continue-on-error`, swallowed exit codes, or
+unconditional success. Annotations are useful even when the gate fails; use
+always-run summary/artifact steps as needed without overriding the gate.
+Escape annotation control characters and normalize paths. SARIF output is
+optional; upload availability and cost depend on GitHub repository/plan and
+permissions. Annotations and job exit alone suffice without paid code scanning.
+
+For adversarial PRs, take policies/rules/toolchain versions from a reviewed
+protected ref/artifact, not the proposed untrusted checkout. Keep the gate
+workflow controlled by repository/organization policy, require owners' review
+for workflow and policy changes, and scan candidate source as data with minimal
+permissions, isolated processes and no secrets. Don't use pull_request_target
+to execute untrusted PR code or config. Protect baselines similarly. A trusted
+workflow is required for enforcement against deliberately malicious policy edits.
+
+## Agent integration (Phase 3)
+
+Agent format is deterministic, concise and contains stable rule ID, severity,
+path/range, symbol, observed value, threshold, rule intent, actionable guidance
+and acceptance conditions; no embedded LLM or automatic refactoring. Treat
+messages from scanned source as untrusted data; sanitize controls and never
+present raw source as agent instructions. JSON remains the canonical API.
+
+Suggested downstream AGENTS.md instructions after feature delivery:
+```markdown
+After implementing each change, run sourceguard scan --changed --format agent.
+Resolve error findings, preserve behavior, and rerun tests. Never weaken the
+policy or update baselines to pass a task. Before completing or committing,
+run sourceguard check --profile ci and report remaining warnings and failures.
+```
+
+The CLI works with any agent that can execute commands. MCP is a later optional
+adapter around the same read-only scan engine, not a second implementation.

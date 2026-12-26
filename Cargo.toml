@@ -1,0 +1,10 @@
+[package]
+name = "sourceguard"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+description = "Local complexity and structural checks with Lizard and ast-grep"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }

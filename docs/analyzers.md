@@ -1,0 +1,112 @@
+# Analyzer adapters and rule coverage
+
+Status: proposed. Required engines: [Lizard](https://github.com/terryyin/lizard)
+and [ast-grep](https://github.com/ast-grep/ast-grep), both MIT licensed.
+Upstream references: [Lizard CLI](https://github.com/terryyin/lizard/blob/master/docs/cli.rst),
+[ast-grep scan](https://ast-grep.github.io/reference/cli/scan.html),
+[ast-grep test](https://ast-grep.github.io/reference/cli/test.html).
+
+## Toolchain contract
+
+Maintain a checked-in toolchain manifest with exact tested versions and releases
+or checksums. Select real versions during Phase 1 after compatibility spikes;
+do not invent version pins. SourceGuard must detect missing/incompatible tools
+and report install guidance. Never download tools during a scan. A documented
+bootstrap/install step may fetch pinned binaries/packages. Lizard is installed
+in an isolated Python environment; do not rely on arbitrary global packages.
+Resolve executable paths from documented options or the trusted environment.
+Record versions in each report. Check licenses/notices when distributing bundled binaries.
+
+## Lizard: quantitative observations
+
+Run Lizard on explicit selected files or a controlled snapshot directory. Prefer
+its machine-readable CSV function output after validating the precise CLI flags,
+columns, encoding and exit semantics against the pinned version. Do not parse
+the formatted human table. Use a proper CSV reader; paths and symbols may contain
+commas, quotes or spaces. If CSV omits required positions, use a documented XML
+format or a versioned, tested Python adapter using Lizard's public API; maintain
+the subprocess boundary.
+
+Collect, at minimum, file, function/symbol, start/end line, cyclomatic complexity
+number (CCN), non-comment lines of code (NLOC) and parameter count. Optional token
+count is informational. NLOC is not total physical lines. Lizard is approximate;
+its decisions vary by language. Do not claim complete CFG semantics or cognitive
+complexity. Treat function boundaries and language support as verified by fixtures.
+
+Run with neutral thresholds or explicit warning handling so the wrapper receives
+all metrics rather than only threshold failures. SourceGuard owns thresholds.
+Lizard returns nonzero when its own warnings exist; a nonzero status can only be
+accepted if the pinned adapter contract and parsed output prove expected warning
+behavior. Crashes, missing inputs, malformed reports, ambiguous exits or partial
+results are incomplete scans. Test with a known violation and an invalid input.
+
+## ast-grep: structural findings
+
+Use the pinned CLI's scan mode, explicit config/rule selection and structured JSON
+output (not interactive mode or fixes). Verify output style, metadata behavior and
+exit statuses in adapter tests. Capture rule ID, message, severity, relative path,
+range, and optional remediation metadata; ensure line/column conventions are
+converted into the canonical format. A rule match is not itself an execution
+failure; distinguish expected findings from execution or parsing errors.
+
+Use declarative YAML rule packs only, no arbitrary executables. An example rule
+(candidate; validate in ast-grep tests before shipping):
+
+```yaml
+id: rust-unchecked-unwrap
+language: Rust
+severity: warning
+message: Review unchecked unwrap; prefer explicit error handling.
+rule:
+  pattern: $EXPR.unwrap()
+```
+
+This syntax match does not resolve the receiver's type, macro expansion, or prove
+a panic. Start as a warning, review legitimate usages and test-context policy.
+Do not suggest a universal rewrite. SourceGuard maps upstream rule IDs to stable
+canonical IDs. Ensure rule filtering does not omit enabled rules; effective
+severity is applied by SourceGuard, not inferred solely from ast-grep's exit status.
+
+## Initial rule catalog
+
+| Canonical ID | Engine | Default | Rule definition |
+|---|---|---|---|
+| CC001 | Lizard | error | CCN > 10 |
+| FN001 | Lizard | warning | NLOC > 60 |
+| PA001 | Lizard | warning | parameter count > 5 |
+| AP-RUST-001 | ast-grep | warning | unchecked unwrap expression, heuristic |
+| AP-PY-001 | ast-grep | warning | exception handler with only pass, heuristic |
+| AP-TS-001 | ast-grep | warning | empty catch block, heuristic |
+
+Candidate later rules: deep nesting, excessive logical operators, prohibited APIs,
+blocking calls in syntactically identifiable async contexts, unclear catch-all
+handlers and project-specific boundary violations. Each needs a documented
+meaning, language scope, false-positive examples and regression fixtures before
+shipping. Do not claim ast-grep YAML can calculate aggregate metrics without
+additional logic. Default catalogs are versioned and never silently change in CI.
+
+## Capability and coverage
+
+Maintain a matrix of tested language × metric/rule. Start with Rust, Python and
+TypeScript fixtures; the effective file extension/language map must be explicit
+(e.g., TSX is separate until tested). An enabled analyzer may have no applicable
+checks for a file; report not-applicable, not success or skip due to error.
+Unknown extensions outside the configured source scope are counted separately.
+If a configured language lacks a required analyzer/check, fail configuration or
+mark scan incomplete. Zero functions can be legitimate for some source files;
+check that the file was actually processed where the adapter can prove it.
+If an engine cannot prove coverage, record that limitation and qualify supported
+claims; do not fabricate per-file coverage from empty matches.
+
+## Process and input safety
+
+- Explicit argv; no shell string concatenation; no execution of scanned code.
+- Bound workers, deadlines, stdout/stderr sizes; capture both streams concurrently.
+- Terminate and reap processes on timeout/cancellation; isolate process trees as
+  supported by the platform. Limits are operational errors, never clean scans.
+- Use controlled working directory, explicit rule paths and minimal inherited
+  environment. Never auto-load plugins, repository scripts or unreviewed config.
+- Resolve snapshot paths under scan root; reject escaping symlinks, path traversal,
+  and invalid output ranges. Redact secrets/raw source from logs by default.
+- Use generated fixture/golden outputs per pin, and upgrade tools only in reviewed
+  changes that run all adapter and rule regressions.

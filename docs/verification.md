@@ -1,0 +1,8 @@
+# Phase 1 verification log
+
+The Rust gates for each entry are rustfmt check, Clippy across all targets and
+features with warnings denied, and locked tests across all targets and features.
+
+- A1. The empty binary failed the help/version integration test. Clap now
+  supplies both commands. Rust gates run locally on macOS, with Linux and
+  macOS jobs defined in the Rust workflow.
