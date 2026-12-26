@@ -1,0 +1,16 @@
+id: AP-PY-001
+language: Python
+severity: warning
+message: Review silently discarded exception.
+rule:
+  kind: except_clause
+  has:
+    kind: block
+    has:
+      kind: pass_statement
+    not:
+      has:
+        not:
+          any:
+            - kind: pass_statement
+            - kind: comment

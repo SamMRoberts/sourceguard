@@ -1,0 +1,8 @@
+id: AP-PY-001
+valid:
+  - "try:\n    f()\nexcept KeyError:\n    raise"
+  - "try:\n    f()\nexcept:\n    log()\n    pass"
+  - "if ok:\n    pass"
+invalid:
+  - "try:\n    f()\nexcept:\n    pass"
+  - "def test_f():\n    try:\n        f()\n    except KeyError as e:\n        pass"

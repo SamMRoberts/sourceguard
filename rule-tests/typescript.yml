@@ -1,0 +1,8 @@
+id: AP-TS-001
+valid:
+  - 'try { f() } catch(e) { throw e }'
+  - 'try { f() } catch { handle() }'
+  - 'function empty() {}'
+invalid:
+  - 'try { f() } catch(e) {}'
+  - 'function test() { if(ok) { try { f() } catch {} } }'

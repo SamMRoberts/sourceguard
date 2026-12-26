@@ -1,0 +1,14 @@
+id: AP-RUST-001
+snapshots:
+  "#[test] fn nested() { if ok { result().unwrap(); } }":
+    labels:
+    - source: result().unwrap()
+      style: primary
+      start: 30
+      end: 47
+  "fn f() { x.unwrap(); }":
+    labels:
+    - source: x.unwrap()
+      style: primary
+      start: 9
+      end: 19

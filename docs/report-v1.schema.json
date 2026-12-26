@@ -1,0 +1,446 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScanResult",
+  "type": "object",
+  "properties": {
+    "analyzers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/EngineReport"
+      }
+    },
+    "baseline_resolved": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint",
+      "minimum": 0
+    },
+    "coverage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Coverage"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "disabled": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RuleId"
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      }
+    },
+    "exclude": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fail_on": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Severity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Finding"
+      }
+    },
+    "policy_digest": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "profile": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rule_packs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "schema_version": {
+      "type": "integer",
+      "format": "uint8",
+      "maximum": 1,
+      "minimum": 1
+    },
+    "scope": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScopeReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "$ref": "#/$defs/Status"
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "rule_packs",
+    "exclude",
+    "disabled",
+    "analyzers",
+    "findings",
+    "errors"
+  ],
+  "$defs": {
+    "BaselineState": {
+      "type": "string",
+      "enum": [
+        "not_evaluated",
+        "new",
+        "worsened",
+        "unchanged",
+        "improved"
+      ]
+    },
+    "Category": {
+      "type": "string",
+      "enum": [
+        "all",
+        "complexity",
+        "antipatterns"
+      ]
+    },
+    "Coverage": {
+      "type": "object",
+      "properties": {
+        "eligible": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "empty_files": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "excluded": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "not_configured": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "python": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "rust": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "typescript": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "rust",
+        "python",
+        "typescript",
+        "eligible",
+        "excluded",
+        "unknown",
+        "empty_files",
+        "not_configured"
+      ]
+    },
+    "Diagnostic": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "Engine": {
+      "type": "string",
+      "enum": [
+        "lizard",
+        "ast-grep"
+      ]
+    },
+    "EngineReport": {
+      "type": "object",
+      "properties": {
+        "applicable": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "id": {
+          "$ref": "#/$defs/Engine"
+        },
+        "status": {
+          "$ref": "#/$defs/EngineStatus"
+        },
+        "submitted": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "status",
+        "applicable",
+        "evidence"
+      ]
+    },
+    "EngineStatus": {
+      "type": "string",
+      "enum": [
+        "incomplete",
+        "complete",
+        "not_applicable",
+        "not_selected"
+      ]
+    },
+    "ErrorCode": {
+      "type": "string",
+      "enum": [
+        "configuration",
+        "baseline",
+        "toolchain",
+        "scope",
+        "analyzer",
+        "interrupted"
+      ]
+    },
+    "Finding": {
+      "type": "object",
+      "properties": {
+        "acceptance": {
+          "type": "string"
+        },
+        "analyzer": {
+          "$ref": "#/$defs/Engine"
+        },
+        "baseline_state": {
+          "$ref": "#/$defs/BaselineState"
+        },
+        "guidance": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "metric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Metric"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "range": {
+          "$ref": "#/$defs/Range"
+        },
+        "rule_id": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "symbol": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "range",
+        "rule_id",
+        "analyzer",
+        "severity",
+        "message",
+        "baseline_state",
+        "guidance",
+        "acceptance"
+      ]
+    },
+    "Kind": {
+      "type": "string",
+      "enum": [
+        "changed",
+        "staged",
+        "base",
+        "repository",
+        "explicit"
+      ]
+    },
+    "Metric": {
+      "type": "object",
+      "properties": {
+        "actual": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "maximum": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "actual",
+        "maximum"
+      ]
+    },
+    "Range": {
+      "type": "object",
+      "properties": {
+        "end_column": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "end_line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "start_column": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "start_line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "start_line",
+        "end_line"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "enum": [
+        "CC001",
+        "FN001",
+        "PA001",
+        "AP-RUST-001",
+        "AP-PY-001",
+        "AP-TS-001"
+      ]
+    },
+    "ScopeReport": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "empty": {
+          "type": "boolean"
+        },
+        "files_selected": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        }
+      },
+      "required": [
+        "kind",
+        "category",
+        "files_selected",
+        "empty"
+      ]
+    },
+    "Severity": {
+      "type": "string",
+      "enum": [
+        "off",
+        "info",
+        "warning",
+        "error"
+      ]
+    },
+    "Status": {
+      "type": "string",
+      "enum": [
+        "passed",
+        "policy_failed",
+        "incomplete"
+      ]
+    }
+  }
+}

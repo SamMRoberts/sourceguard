@@ -1,0 +1,6 @@
+fn choose(a: i32, b: i32) -> i32 {
+    if a > b {
+        return a;
+    }
+    b
+}
