@@ -1,5 +1,3 @@
-use clap::Parser;
-
-#[derive(Parser)]
-#[command(version, about)]
-pub struct Cli {}
+pub mod cli;
+pub mod config;
+pub mod domain;

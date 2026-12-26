@@ -8,3 +8,8 @@ description = "Local complexity and structural checks with Lizard and ast-grep"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde-saphyr = { version = "3.2", default-features = false, features = ["deserialize"] }
+globset = "0.4"
+thiserror = "2"
+tempfile = "3"

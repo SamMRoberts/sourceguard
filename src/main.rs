@@ -1,6 +1,6 @@
 use clap::Parser;
-use sourceguard::Cli;
+use sourceguard::cli::Cli;
 
-fn main() {
-    Cli::parse();
+fn main() -> std::process::ExitCode {
+    Cli::parse().run()
 }

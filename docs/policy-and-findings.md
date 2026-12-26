@@ -1,6 +1,6 @@
 # Policy, findings and baseline contract
 
-Status: proposed version 1 contract. Configuration is versioned and shared by
+Status: version 1 configuration. Configuration is versioned and shared by
 local scans and CI. SourceGuard owns all gating decisions.
 
 ## Configuration example
@@ -28,7 +28,7 @@ exclude:
   - "**/target/**"
 profiles:
   local:
-    scope: changed
+    scope: repository
     fail_on: error
     baseline: off
   ci:
@@ -38,7 +38,9 @@ profiles:
 ```
 
 Quote YAML enum-like strings when required by the selected YAML implementation.
-This is a target schema, not a functioning config file until implemented. The
+Version 1 requires the version field. Omitted sections inherit built-in defaults.
+Rules and profiles replace whole entries by name. Both tools and common plus
+each selected language pack are required. Phase 1 supports repository scope. The
 baseline defaults to off until Phase 2 introduces baselines. After an approved
 baseline exists, CI may set baseline: enforce. Required tools are enabled by
 default; a category filter or explicit profile may narrow coverage, but the

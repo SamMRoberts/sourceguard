@@ -47,3 +47,11 @@ The existing LICENSE establishes MIT. Use the installed stable Rust 1.100
 series as the initial minimum and test 1.100.0 in CI. Clap derive (MIT or
 Apache-2.0) provides help, version and argument validation in the single
 package. Cargo.lock fixes dependencies for builds and installs.
+
+## A2 — strict policy
+
+Serde with serde-saphyr 3 (MIT or Apache-2.0) provides duplicate-key
+rejection by default and active maintenance. Enable deserialization only,
+without filesystem includes. globset (MIT option) validates exclusion patterns.
+thiserror and tempfile (MIT or Apache-2.0) support typed errors and isolated
+fixtures. Keep built-in defaults independent of editable repository policy.

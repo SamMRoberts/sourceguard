@@ -6,3 +6,6 @@ features with warnings denied, and locked tests across all targets and features.
 - A1. The empty binary failed the help/version integration test. Clap now
   supplies both commands. Rust gates run locally on macOS, with Linux and
   macOS jobs defined in the Rust workflow.
+- A2. Initial tests exposed absent init and domain APIs, then explicit nulls
+  incorrectly inheriting defaults. Rust gates cover strict config validation,
+  catalog defaults and non-overwriting creation.

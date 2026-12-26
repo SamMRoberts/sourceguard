@@ -1,0 +1,29 @@
+version: 1
+analyzers:
+  lizard:
+    enabled: true
+  ast-grep:
+    enabled: true
+languages: [rust, python, typescript]
+rules:
+  CC001: {max: 10, severity: error}
+  FN001: {max: 60, severity: warning}
+  PA001: {max: 5, severity: warning}
+  AP-RUST-001: {severity: warning}
+  AP-PY-001: {severity: warning}
+  AP-TS-001: {severity: warning}
+rule_packs: [common, rust, python, typescript]
+exclude:
+  - "**/generated/**"
+  - "**/vendor/**"
+  - "**/node_modules/**"
+  - "**/target/**"
+profiles:
+  local:
+    scope: repository
+    fail_on: error
+    baseline: off
+  ci:
+    scope: repository
+    fail_on: error
+    baseline: off
