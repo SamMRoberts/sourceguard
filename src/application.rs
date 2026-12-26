@@ -102,23 +102,39 @@ pub fn scan_scoped(
     request: &Request<'_>,
     scope: Option<scope::GitScope<'_>>,
 ) -> ScanResult {
-    execute(runner, request, scope, false).0
+    execute(runner, request, scope, Intent::Scan).0
 }
 pub(crate) fn prepare_baseline(
     runner: &dyn Runner,
     request: &Request<'_>,
 ) -> (ScanResult, Option<Vec<u8>>) {
-    execute(runner, request, None, true)
+    execute(runner, request, None, Intent::Create)
 }
+use crate::domain::Range;
+
+enum Intent<'a> {
+    Scan,
+    Create,
+    Unicode(&'a mut Vec<Range>),
+}
+pub(crate) fn scan_with_positions(
+    runner: &dyn Runner,
+    request: &Request<'_>,
+    scope: Option<scope::GitScope<'_>>,
+    ranges: &mut Vec<Range>,
+) -> ScanResult {
+    execute(runner, request, scope, Intent::Unicode(ranges)).0
+}
+
 type Failure = (ErrorCode, String);
 type Outcome = (ScanResult, Option<Vec<u8>>);
 fn execute(
     runner: &dyn Runner,
     request: &Request<'_>,
     scope: Option<scope::GitScope<'_>>,
-    creating: bool,
+    intent: Intent<'_>,
 ) -> Outcome {
-    match run_scan(runner, request, scope, creating) {
+    match run_scan(runner, request, scope, intent) {
         Ok(result) => result,
         Err((code, message)) => (ScanResult::incomplete(code, message), None),
     }
@@ -128,7 +144,7 @@ fn run_scan(
     runner: &dyn Runner,
     request: &Request<'_>,
     scope: Option<scope::GitScope<'_>>,
-    creating: bool,
+    intent: Intent<'_>,
 ) -> Result<Outcome, Failure> {
     let policy =
         config::load(request.config).map_err(|e| (ErrorCode::Configuration, e.to_string()))?;
@@ -144,35 +160,23 @@ fn run_scan(
         .baseline_file
         .as_ref()
         .map(|name| request.config.with_file_name(name));
-    let plan = BaselinePlan::resolve(creating, full, approval, &policy.digest, &tools.versions)?;
+    let plan = BaselinePlan::resolve(
+        matches!(intent, Intent::Create),
+        full,
+        approval,
+        &policy.digest,
+        &tools.versions,
+    )?;
     let snap = scope::capture_scoped(runner, request.root, request.paths, &policy, scope)
         .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
     let outcome = dispatch_detailed(runner, &tools, &snap, request.category);
-    let mut evaluation = Evaluation::new(kind);
-    let output = match outcome {
-        Ok((observations, signatures)) => {
-            (evaluation.status, evaluation.findings) = policy::evaluate(
-                &policy,
-                profile.fail_on,
-                &observations.functions,
-                &observations.hits,
-            );
-            plan.apply(
-                &mut evaluation,
-                &snap,
-                (&observations.functions, &signatures),
-                profile.fail_on,
-            )
-            .map_err(baseline_failure)?
-        }
-        Err(error) => {
-            evaluation.errors.push(Diagnostic {
-                code: ErrorCode::Analyzer,
-                message: error.to_string(),
-            });
-            None
-        }
-    };
+    let mut evaluation = Evaluation::new(kind, profile.fail_on);
+    let output = plan.evaluate(&mut evaluation, outcome, &snap, &policy)?;
+    if let Intent::Unicode(ranges) = intent {
+        *ranges = snap
+            .unicode_ranges(&evaluation.findings)
+            .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
+    }
     Ok((
         assemble(request, policy, &tools.versions, snap.coverage, evaluation),
         output,
@@ -224,12 +228,39 @@ impl BaselinePlan {
         }
     }
 
+    fn evaluate(
+        self,
+        evaluation: &mut Evaluation,
+        outcome: Result<(Observations, Vec<String>), DispatchError>,
+        snap: &Snapshot,
+        policy: &Policy,
+    ) -> Result<Option<Vec<u8>>, Failure> {
+        match outcome {
+            Ok((observations, signatures)) => {
+                (evaluation.status, evaluation.findings) = policy::evaluate(
+                    policy,
+                    evaluation.fail_on,
+                    &observations.functions,
+                    &observations.hits,
+                );
+                self.apply(evaluation, snap, (&observations.functions, &signatures))
+                    .map_err(baseline_failure)
+            }
+            Err(error) => {
+                evaluation.errors.push(Diagnostic {
+                    code: ErrorCode::Analyzer,
+                    message: error.to_string(),
+                });
+                Ok(None)
+            }
+        }
+    }
+
     fn apply(
         self,
         result: &mut Evaluation,
         snap: &Snapshot,
         (functions, signatures): (&[Function], &[String]),
-        fail_on: Severity,
     ) -> Result<Option<Vec<u8>>, baseline::Error> {
         let entries = || baseline::entries(snap.sources(), functions, signatures, &result.findings);
         match self {
@@ -242,7 +273,7 @@ impl BaselinePlan {
                 if full {
                     result.resolved = resolved;
                 }
-                result.status = policy::gate(&result.findings, fail_on);
+                result.status = policy::gate(&result.findings, result.fail_on);
                 Ok(None)
             }
             _ => Ok(None),
@@ -263,8 +294,9 @@ fn kind(request: &Request<'_>, scope: Option<scope::GitScope<'_>>) -> Kind {
     }
 }
 impl Evaluation {
-    fn new(kind: Kind) -> Self {
+    fn new(kind: Kind, fail_on: Severity) -> Self {
         Self {
+            fail_on,
             kind,
             status: Status::Incomplete,
             findings: vec![],
@@ -274,6 +306,7 @@ impl Evaluation {
     }
 }
 struct Evaluation {
+    fail_on: Severity,
     resolved: Option<usize>,
     kind: Kind,
     status: Status,
@@ -288,6 +321,7 @@ fn assemble(
     evaluation: Evaluation,
 ) -> ScanResult {
     let Evaluation {
+        fail_on,
         resolved,
         kind,
         status,
@@ -321,7 +355,7 @@ fn assemble(
         }),
         profile: Some(request.profile.into()),
         policy_digest: Some(policy.digest),
-        fail_on: policy.profiles.get(request.profile).map(|p| p.fail_on),
+        fail_on: Some(fail_on),
         rule_packs: policy.rule_packs,
         exclude: policy.exclude,
         disabled,

@@ -76,6 +76,9 @@ struct Options {
     /// Write to a new file instead of stdout.
     #[arg(long)]
     output: Option<PathBuf>,
+    /// Also retain a SARIF copy of this scan in a new file.
+    #[arg(long)]
+    sarif_output: Option<PathBuf>,
 }
 #[derive(Clone, ValueEnum)]
 enum Only {
@@ -87,6 +90,7 @@ enum Format {
     Terminal,
     Json,
     Github,
+    Sarif,
 }
 
 impl Cli {
@@ -207,35 +211,47 @@ impl Options {
         request: &Request<'_>,
         mode: Option<scope::GitScope<'_>>,
     ) -> ExitCode {
-        let result = application::scan_scoped(runner, request, mode);
+        let mut ranges = Vec::new();
+        let result = if matches!(self.format, Format::Sarif) || self.sarif_output.is_some() {
+            application::scan_with_positions(runner, request, mode, &mut ranges)
+        } else {
+            application::scan_scoped(runner, request, mode)
+        };
         if runner.interrupted() {
             return self.finish(ScanResult::incomplete(
                 ErrorCode::Interrupted,
                 "interrupted".into(),
             ));
         }
-        self.finish(result)
+        self.render(result, &ranges)
     }
     fn finish(&self, result: ScanResult) -> ExitCode {
+        self.render(result, &[])
+    }
+    fn render(&self, result: ScanResult, ranges: &[crate::domain::Range]) -> ExitCode {
         for error in &result.errors {
             eprintln!("{}", error.message.escape_debug())
         }
-        if let Err(e) = self.write(&result) {
+        if let Err(e) = self.write(&result, ranges) {
             eprintln!("report output failed: {e}");
             return ExitCode::from(3);
         }
         exit(&result)
     }
-    fn write(&self, result: &ScanResult) -> io::Result<()> {
+    fn write(&self, result: &ScanResult, ranges: &[crate::domain::Range]) -> io::Result<()> {
+        if let Some(file) = &self.sarif_output {
+            report::sarif::companion(file, result, ranges)?;
+        }
         let mut out: Box<dyn Write> = match &self.output {
             Some(path) => Box::new(File::create_new(path)?),
             None => Box::new(io::stdout().lock()),
         };
         match self.format {
-            Format::Terminal => report::terminal(result, &mut out)?,
-            Format::Github => report::github(result, &mut out)?,
-            Format::Json => report::json(result, &mut out)?,
-        }
+            Format::Terminal => report::terminal(result, &mut out),
+            Format::Sarif => report::sarif::write(result, ranges, &mut out),
+            Format::Github => report::github(result, &mut out),
+            Format::Json => report::json(result, &mut out),
+        }?;
         out.flush()
     }
 }
@@ -267,6 +283,7 @@ fn create(runner: &Process, request: &Request<'_>, output: &Path) -> ExitCode {
         profile: None,
         format: Format::Terminal,
         output: None,
+        sarif_output: None,
     }
     .finish(report)
 }

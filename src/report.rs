@@ -1,3 +1,4 @@
+pub mod sarif;
 use crate::domain::ScanResult;
 use std::io::{self, Write};
 

@@ -83,3 +83,28 @@ after implementation, fmt/clippy results, real-tool test results where affected,
 and unresolved concerns. The CI job runs fmt, clippy, unit/integration tests and
 rule tests as applicable. Once SourceGuard is ready, add its own enforced scan
 without circular dependency on an unbuilt binary (build first, then scan).
+
+## Release checks
+
+Use a new destination under target and a clean checkout. With pinned
+analyzers on PATH, Python 3.14.10 and rustc 1.100.1, run
+`python3.14 tools/test_release.py target/release-check`. It builds twice
+in distinct output directories, verifies SHA-256 and identical bytes,
+extracts the archive, checks the installation files, and runs doctor
+and check. The Rust workflow does this on Ubuntu pushes and retains
+the native archive and checksum manifest for 14 days. The macOS matrix
+entry remains disabled. Test Apple silicon locally.
+
+Compare builds with the same sources, OS image, SDK, compiler distribution,
+linker, Python and compression libraries. Cargo uses the locked graph
+with build, source and dependency paths remapped. Packaging sorts members
+and fixes tar ownership, permissions, timestamps and gzip metadata. No
+cross-OS or cross-linker byte identity is promised.
+
+To validate real reports, use a separate test environment with jsonschema
+4.26.0 (MIT). Download the [OASIS SARIF schema](https://raw.githubusercontent.com/oasis-tcs/sarif-spec/d428b42f8d4770c02cad2978d55b17252462eb2b/sarif-2.1/schema/sarif-schema-2.1.0.json)
+as `target/sarif.schema.json`. Verify SHA-256
+`c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e`.
+Run `sourceguard check --format sarif >target/result.sarif`, then
+`python -c 'import json,jsonschema; jsonschema.validate(json.load(open("target/result.sarif")), json.load(open("target/sarif.schema.json")))'`.
+Schema validation is a development check. Scans never fetch schemas.

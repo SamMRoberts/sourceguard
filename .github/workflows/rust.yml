@@ -33,3 +33,20 @@ jobs:
       - run: cargo build --locked
       - run: target/debug/sourceguard scan --profile local
       - run: target/debug/sourceguard scan --profile ci
+      - name: Verify reproducible Linux archive
+        if: github.event_name == 'push' && runner.os == 'Linux'
+        env:
+          RUSTUP_TOOLCHAIN: 1.100.1
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          python tools/test_release.py target/dist
+      - name: Retain Linux release and checksums
+        if: github.event_name == 'push' && runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sourceguard-linux-x86_64
+          path: |
+            target/dist/*.tar.gz
+            target/dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14

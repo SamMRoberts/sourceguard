@@ -1,4 +1,5 @@
 mod git;
+mod positions;
 pub use git::GitScope;
 mod selection;
 use crate::{

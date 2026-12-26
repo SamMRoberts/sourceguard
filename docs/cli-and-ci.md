@@ -1,6 +1,6 @@
 # CLI, Git scopes and CI/CD integration
 
-Status: Phase 1, Git scopes, check, baselines and GitHub output implemented. Later phases below remain planned.
+Status: Phase 1, Git scopes, check, baselines, GitHub and SARIF output implemented. Later phases below remain planned.
 
 ## CLI surface
 
@@ -156,3 +156,19 @@ scopes require Git. The policy is selected independently of source bytes.
 Ambiguous merge bases, shallow history for base scans, unresolved refs,
 unmerged paths and unsupported source entries fail closed. Changed scans
 reject repository clean/process filters before comparing working files.
+
+## SARIF reporting
+
+Both scan and check accept `--format sarif` and `--sarif-output FILE`.
+A companion file is created exclusively before writing the primary output.
+The CLI still returns the gate exit status or 3 on output failure.
+SARIF 2.1.0 includes normalized rule IDs, percent-encoded relative URIs,
+inclusive lines and exclusive end columns in Unicode code points. Locations
+are derived from the captured source. Lizard columns remain absent.
+
+The invocation's executionSuccessful flag records completeness. A policy
+failure is a completed invocation with status `policy_failed` in the run
+properties. Operational failures include toolExecutionNotifications.
+Improved and worsened baseline states map to SARIF updated, with original
+states in the result properties. Retain the file as an ordinary artifact.
+Code scanning permissions and external analysis services are unnecessary.

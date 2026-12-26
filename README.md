@@ -85,3 +85,17 @@ Only a full passing scan can create a file. Review the warnings and file
 before committing an approval. Run `sourceguard check` to gate new and
 worsening findings. See [baseline rules](docs/policy-and-findings.md)
 for compatibility and review requirements. The repository defaults remain off.
+
+## SARIF and binary installation
+
+Use `sourceguard check --format sarif --output results.sarif` or
+`sourceguard check --format github --sarif-output results.sarif`.
+The latter keeps annotations and SARIF from the same snapshot even on
+a failing gate. Use a new destination each time.
+
+Download the Linux archive and SHA256SUMS from the Rust workflow on
+a verified push. Follow [installation instructions](docs/INSTALL.md)
+to verify, extract and install the pinned analyzers. Build a native
+archive on macOS arm64 or Linux x86_64 with Rust 1.100.1 and Python 3.14.10
+by running `python3.14 tools/package_release.py target/dist` from a clean
+checkout. See [release checks](docs/testing.md) for reproducibility limits.

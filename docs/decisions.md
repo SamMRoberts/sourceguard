@@ -118,3 +118,15 @@ profiles. Use an approval adjacent to the trusted configuration, with an
 exclusive write for creation and bounded read for enforcement. Preserve
 metric signature evidence internally. Compare identities in a pure module
 before applying the same severity gate. Ambiguity earns no exemption.
+
+### B4 — One snapshot and native archives
+
+Convert validated byte columns to Unicode positions inside the snapshot
+lifetime. Serialize SARIF from the same result used for GitHub output so
+a second scan cannot change the gate evidence. Retain ordinary artifacts
+with read-only repository access. Native archives include dependency
+notices and analyzer locks. Install analyzers separately for the host
+platform. Packaging uses the standard Python library outside the scanner.
+The objc2 family omits license files from the crates. The included
+[upstream notice](https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md)
+was identical at the four locked crate source revisions.

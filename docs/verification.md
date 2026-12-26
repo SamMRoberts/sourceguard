@@ -90,3 +90,13 @@ The Linux release test suite and the three rule snapshot suites also passed.
   repeated structural matches, changed signatures, file moves, full versus
   partial resolution, corrupt or missing approvals, and exclusive creation.
   The severity test exercises worsening even when a metric improves.
+  All 57 Rust tests, fmt, Clippy, rule tests and self-scans passed. A
+  disposable external approval matched all 163 self-scan warnings. The
+  repository policy and baseline defaults were unchanged.
+
+- B4. CLI tests failed first on the missing SARIF format and companion
+  option. Tests cover Unicode columns, encoded paths, staged bytes, metrics,
+  deterministic output, policy failure, incomplete scans and exclusive
+  output. Release verification initially failed on the absent packager.
+  The first Linux packaging fixture also omitted AGENTS.md. Include the
+  complete packaging inputs when testing from an isolated copy.

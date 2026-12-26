@@ -1,6 +1,6 @@
 # Architecture and system boundaries
 
-Status: Phase 1 implemented for v0.1. See [roadmap](roadmap.md) for delivery order and
+Status: Core scanning and Phase 2 enforcement implemented for v0.1. See [roadmap](roadmap.md) for delivery order and
 [decisions](decisions.md) for rationale. The initial deliverable is a CLI, not a
 service or a GUI.
 
@@ -22,14 +22,14 @@ ast-grep matches syntax. Both remain required in the default full scan.
 | Build/runtime | Stable Rust, Cargo, committed Cargo.lock; declare and test MSRV |
 | CLI | Clap derive |
 | Configuration | Serde and serde-saphyr with duplicate and unknown key rejection |
-| Output | serde_json; dedicated CSV parser for analyzer exchange, SARIF serializer later |
+| Output | serde_json; dedicated CSV parser for analyzer exchange, SARIF 2.1.0 and GitHub annotations |
 | Processes | std::process with bounded worker pool; capture streams concurrently, enforce timeout |
 | Parallelism | Bounded subprocess workers initially; Rayon only if profiling justifies CPU-parallel work |
 | Git | Git CLI with argument arrays and NUL-delimited path output |
 | Analyzers | Pinned Lizard (Python runtime) and ast-grep (Rust binary), run as subprocesses |
 | Error handling | Typed domain errors (e.g. thiserror); application context at CLI boundary |
 | Tests | Cargo unit/integration tests, fixture repositories, real pinned analyzer tests |
-| Packaging | GitHub Releases, Homebrew, Cargo; document install and analyzer prerequisites |
+| Packaging | Cargo and native tar archives with SHA-256 manifests and analyzer locks |
 | Future cache | SQLite only after measured need, Phase 4 |
 | License | MIT for SourceGuard; preserve dependency notices |
 
@@ -111,6 +111,7 @@ binary naming is lowercase `sourceguard`.
   and coverage. Do not decide final severities or baselines.
 - **policy:** Pure conversion of observations into findings, threshold evaluation,
   severity overrides and gating. Baseline comparison is a separate pure operation.
+- **baseline:** Hash normalized identities, validate reviewed provenance and compare occurrences independently of reporting.
 - **application:** Coordinate services using explicit interfaces, validate coverage,
   assemble final result and propagate failure information.
 - **report:** Serialize canonical results; no independent policy evaluation.
