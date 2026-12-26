@@ -3,13 +3,32 @@ use crate::domain::{Range, RuleId, Severity};
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path};
 
-pub(crate) const RULES: &str = concat!(
-    include_str!("../../rules/rust/unwrap.yml"),
-    "---\n",
-    include_str!("../../rules/python/pass.yml"),
-    "---\n",
-    include_str!("../../rules/typescript/catch.yml")
-);
+use regression::{SUITES, Suite};
+
+pub(crate) struct Rules(Vec<&'static Suite>);
+impl Rules {
+    pub(crate) fn selected(ids: impl Iterator<Item = RuleId>) -> Self {
+        let ids = ids.collect::<std::collections::BTreeSet<_>>();
+        Self(SUITES.iter().filter(|s| ids.contains(&s.id)).collect())
+    }
+
+    pub(crate) fn standard() -> Self {
+        Self(
+            SUITES
+                .iter()
+                .filter(|s| s.id != RuleId::PytestRaises)
+                .collect(),
+        )
+    }
+
+    pub(crate) fn yaml(&self) -> String {
+        self.0
+            .iter()
+            .map(|s| s.yaml)
+            .collect::<Vec<_>>()
+            .join("---\n")
+    }
+}
 type Inputs = BTreeMap<String, String>;
 
 pub use crate::domain::Hit;
@@ -42,11 +61,12 @@ struct Position {
     column: usize,
 }
 
-fn identity(file: &str) -> Result<(&'static str, RuleId), Error> {
+fn identity(file: &str) -> Result<(&'static str, crate::domain::Language), Error> {
+    use crate::domain::Language;
     match file.rsplit('.').next() {
-        Some("rs") => Ok(("Rust", RuleId::RustUnwrap)),
-        Some("ts") => Ok(("TypeScript", RuleId::TypescriptCatch)),
-        Some("py") => Ok(("Python", RuleId::PythonPass)),
+        Some("rs") => Ok(("Rust", Language::Rust)),
+        Some("ts") => Ok(("TypeScript", Language::Typescript)),
+        Some("py") => Ok(("Python", Language::Python)),
         _ => Err(Error::Input),
     }
 }
@@ -67,6 +87,15 @@ pub fn analyze(
     cwd: &Path,
     names: &[&str],
 ) -> Result<Vec<Hit>, Error> {
+    analyze_with(runner, tools, cwd, names, &Rules::standard())
+}
+pub(crate) fn analyze_with(
+    runner: &dyn Runner,
+    tools: &Tools,
+    cwd: &Path,
+    names: &[&str],
+    rules: &Rules,
+) -> Result<Vec<Hit>, Error> {
     if names.is_empty() {
         return Ok(Vec::new());
     }
@@ -74,12 +103,13 @@ pub fn analyze(
     let dir = tempfile::tempdir()?;
     let config = dir.path().join("sgconfig.yml");
     std::fs::write(&config, "ruleDirs: []\n")?;
+    let yaml = rules.yaml();
     let mut args = vec![
         "scan",
         "--config",
         config.to_str().ok_or(Error::Input)?,
         "--inline-rules",
-        RULES,
+        &yaml,
         "--inspect",
         "entity",
         "--json=compact",
@@ -95,14 +125,15 @@ pub fn analyze(
     if !out.status.success() {
         return Err(Error::Failed);
     }
-    coverage(&out.stderr, &inputs)?;
-    parse(&out.stdout, &inputs)
+    coverage(&out.stderr, &inputs, rules)?;
+    parse(&out.stdout, &inputs, rules)
 }
 
-fn coverage(stderr: &[u8], inputs: &Inputs) -> Result<(), Error> {
+fn coverage(stderr: &[u8], inputs: &Inputs, rules: &Rules) -> Result<(), Error> {
     let trace = std::str::from_utf8(stderr).map_err(|_| Error::Invalid)?;
     let mut expected = Vec::new();
-    for id in ["AP-RUST-001", "AP-PY-001", "AP-TS-001"] {
+    for suite in &rules.0 {
+        let id = suite.label;
         expected.push(format!("sg: entity|rule|{id}: finalSeverity=Warning"));
     }
     let mut empty = 0;
@@ -111,7 +142,13 @@ fn coverage(stderr: &[u8], inputs: &Inputs) -> Result<(), Error> {
             empty += 1;
             "skipped=emptyFile".into()
         } else {
-            format!("language={},appliedRuleCount=1", identity(file)?.0)
+            let (name, lang) = identity(file)?;
+            let count = rules
+                .0
+                .iter()
+                .filter(|s| s.id.language() == Some(lang))
+                .count();
+            format!("language={name},appliedRuleCount={count}")
         };
         expected.push(format!("sg: entity|file|{file}: {detail}"));
     }
@@ -119,7 +156,10 @@ fn coverage(stderr: &[u8], inputs: &Inputs) -> Result<(), Error> {
         "sg: summary|file: scannedFileCount={},skippedFileCount={empty}",
         inputs.len()
     ));
-    expected.push("sg: summary|rule: effectiveRuleCount=3,skippedRuleCount=0".into());
+    expected.push(format!(
+        "sg: summary|rule: effectiveRuleCount={},skippedRuleCount=0",
+        rules.0.len()
+    ));
     let mut lines = trace.lines();
     if !lines
         .next()
@@ -137,18 +177,29 @@ fn coverage(stderr: &[u8], inputs: &Inputs) -> Result<(), Error> {
 }
 
 pub fn decode(data: &[u8], cwd: &Path, names: &[&str]) -> Result<Vec<Hit>, Error> {
-    parse(data, &inputs(cwd, names)?)
+    parse(data, &inputs(cwd, names)?, &Rules::standard())
 }
-fn parse(data: &[u8], inputs: &Inputs) -> Result<Vec<Hit>, Error> {
+fn parse(data: &[u8], inputs: &Inputs, rules: &Rules) -> Result<Vec<Hit>, Error> {
     let rows: Vec<Raw> = serde_json::from_slice(data).map_err(|_| Error::Invalid)?;
-    rows.into_iter().map(|raw| normalize(raw, inputs)).collect()
+    rows.into_iter()
+        .map(|raw| normalize(raw, inputs, rules))
+        .collect()
 }
-fn normalize(raw: Raw, inputs: &Inputs) -> Result<Hit, Error> {
-    let text = inputs.get(&raw.file).ok_or(Error::Invalid)?;
-    let (lang, id) = identity(&raw.file)?;
-    if raw.language != lang || raw.rule_id != id || raw.severity != Severity::Warning {
+fn validate_identity(raw: &Raw, rules: &Rules) -> Result<RuleId, Error> {
+    let (name, lang) = identity(&raw.file)?;
+    let id = raw.rule_id;
+    if raw.language != name
+        || id.language() != Some(lang)
+        || raw.severity != Severity::Warning
+        || !rules.0.iter().any(|s| s.id == id)
+    {
         return Err(Error::Invalid);
     }
+    Ok(id)
+}
+fn normalize(raw: Raw, inputs: &Inputs, rules: &Rules) -> Result<Hit, Error> {
+    let text = inputs.get(&raw.file).ok_or(Error::Invalid)?;
+    let id = validate_identity(&raw, rules)?;
     let Span {
         start,
         end,

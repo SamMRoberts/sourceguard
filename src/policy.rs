@@ -9,7 +9,23 @@ pub fn evaluate(
     functions: &[Function],
     hits: &[Hit],
 ) -> (Status, Vec<Finding>) {
+    evaluate_with_cognitive(policy, fail_on, functions, hits, &[])
+}
+pub(crate) fn evaluate_with_cognitive(
+    policy: &Policy,
+    fail_on: Severity,
+    functions: &[Function],
+    hits: &[Hit],
+    scores: &[crate::domain::Cognitive],
+) -> (Status, Vec<Finding>) {
     let mut findings = Vec::new();
+    for s in scores {
+        findings.extend(metric(
+            policy,
+            (&s.file, &s.symbol, &s.range),
+            (RuleId::Cg001, "cognitive_complexity", s.score),
+        ));
+    }
     for function in functions {
         metrics(policy, function, &mut findings);
     }
@@ -40,31 +56,40 @@ fn metrics(policy: &Policy, f: &Function, findings: &mut Vec<Finding>) {
         (RuleId::Pa001, "parameters", f.parameters),
     ];
     for (id, name, actual) in checks {
-        let Some(rule) = policy.rules.get(&id) else {
-            continue;
-        };
-        let Some(maximum) = rule.max else { continue };
-        if rule.severity == Severity::Off || actual <= maximum {
-            continue;
-        }
-        findings.push(Finding {
-            path: f.file.clone(),
-            range: f.range.clone(),
-            rule_id: id,
-            symbol: Some(f.symbol.clone()),
-            analyzer: Engine::Lizard,
-            severity: rule.severity,
-            message: format!("{name} {actual} exceeds {maximum}."),
-            metric: Some(Metric {
-                name: name.into(),
-                actual,
-                maximum,
-            }),
-            baseline_state: BaselineState::NotEvaluated,
-            guidance: crate::catalog::guidance(id).into(),
-            acceptance: format!("{name} <= {maximum} with behavior preserved."),
-        });
+        findings.extend(metric(
+            policy,
+            (&f.file, &f.symbol, &f.range),
+            (id, name, actual),
+        ));
     }
+}
+fn metric(
+    policy: &Policy,
+    (path, symbol, range): (&str, &str, &crate::domain::Range),
+    (id, name, actual): (RuleId, &str, u32),
+) -> Option<Finding> {
+    let rule = policy.rules.get(&id)?;
+    let maximum = rule.max?;
+    if rule.severity == Severity::Off || actual <= maximum {
+        return None;
+    }
+    Some(Finding {
+        path: path.to_owned(),
+        range: range.clone(),
+        rule_id: id,
+        symbol: Some(symbol.to_owned()),
+        analyzer: id.engine(),
+        severity: rule.severity,
+        message: format!("{name} {actual} exceeds {maximum}."),
+        metric: Some(Metric {
+            name: name.into(),
+            actual,
+            maximum,
+        }),
+        baseline_state: BaselineState::NotEvaluated,
+        guidance: crate::catalog::guidance(id).into(),
+        acceptance: format!("{name} <= {maximum} with behavior preserved."),
+    })
 }
 
 fn structural(policy: &Policy, hit: &Hit) -> Option<Finding> {
@@ -74,6 +99,7 @@ fn structural(policy: &Policy, hit: &Hit) -> Option<Finding> {
     }
     let message = match hit.rule_id {
         RuleId::RustUnwrap => "Unchecked unwrap expression.",
+        RuleId::PytestRaises => "Broad pytest exception assertion.",
         RuleId::PythonPass => "Pass-only exception handler.",
         RuleId::TypescriptCatch => "Empty catch block.",
         _ => return None,
@@ -89,6 +115,10 @@ fn structural(policy: &Policy, hit: &Hit) -> Option<Finding> {
         metric: None,
         baseline_state: BaselineState::NotEvaluated,
         guidance: crate::catalog::guidance(hit.rule_id).into(),
-        acceptance: "Review intent and verify failure behavior with tests.".into(),
+        acceptance: if hit.rule_id == RuleId::PytestRaises {
+            "Verify the intended exception passes and unrelated exceptions fail.".into()
+        } else {
+            "Review intent and verify failure behavior with tests.".into()
+        },
     })
 }

@@ -72,14 +72,20 @@ fn digest(value: &impl Serialize) -> Result<String, Error> {
 }
 
 impl Provenance {
-    pub fn new(policy_digest: &str, v: &Versions) -> Result<Self, Error> {
+    pub fn new(policy: &crate::config::Policy, v: &Versions) -> Result<Self, Error> {
+        // Preserve v1 approvals, including those for a subset of languages.
+        let catalog = if policy.rules.contains_key(&RuleId::PytestRaises) {
+            ast_grep::Rules::selected(policy.rules.keys().copied())
+        } else {
+            ast_grep::Rules::standard()
+        };
         Ok(Self {
             version: 1,
             scope: "repository/all".into(),
             status: "passed".into(),
-            policy_digest: policy_digest.into(),
+            policy_digest: policy.digest.clone(),
             toolchain_digest: digest(v)?,
-            catalog_digest: digest(&ast_grep::RULES)?,
+            catalog_digest: digest(&catalog.yaml())?,
             python: v.python.clone(),
             lizard: v.lizard.clone(),
             ast_grep: v.ast_grep.clone(),

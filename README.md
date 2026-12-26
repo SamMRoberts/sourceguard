@@ -12,6 +12,9 @@ Run `sourceguard init --root .` in a new project to create
 [sourceguard.yml](sourceguard.yml) once. See [policy](docs/policy-and-findings.md)
 for the v1 configuration. Use `--config PATH` for an explicit policy path.
 
+Use `sourceguard policy` to inspect effective rules, profiles, exclusions
+and [pinned shared policies](docs/policy-and-findings.md#shared-policies).
+
 ## Install the analyzers before testing
 
 Use Python 3.14.10, npm with Node 20+, and a trusted absolute PATH.
@@ -30,6 +33,10 @@ cargo run --locked -- doctor
 
 The [manifest](tools/versions.json) records exact versions. Only
 the platform-specific executable is used, without npm lifecycle scripts.
+
+The Python lock also installs Complexipy 9.0.0. Existing installations
+need it only for [opt-in Python cognitive complexity](docs/analyzers.md#python-cognitive-complexity).
+Run the locked pip command above to update an existing environment.
 
 ## Scan
 
@@ -54,6 +61,11 @@ alongside the Rust checks. Git scopes are documented below.
 by rule and keeps locations in scan order. Treat paths and symbols as data.
 Require a successful full check before accepting a change.
 
+To speed up repeated local scans, use an existing private directory
+outside the checkout with `sourceguard scan --cache-dir DIR`. See
+[benchmark results and cache limits](docs/performance.md).
+The required `check` command always runs fresh.
+
 ## Coding agents
 
 Merge the [downstream AGENTS.md section](examples/downstream/AGENTS.md)
@@ -71,6 +83,8 @@ sourceguard explain AP-RUST-001
 sourceguard rules test
 ```
 
+Use [versioned packs](docs/policy-and-findings.md#versioned-rule-packs) to pin
+language rules or enable the optional pytest check.
 List and explain show effective settings, with built-in defaults available
 outside a project. The test command runs the bundled ast-grep cases and
 snapshots anywhere the pinned tools are installed. See

@@ -140,3 +140,45 @@ The Linux release test suite and the three rule snapshot suites also passed.
   the original policy digest. The automated replay also verifies incomplete
   input exits 3 in both views. The C1 renderer fix passed the subsequent
   [hosted full gate](https://github.com/SamMRoberts/sourceguard/actions/runs/51971111597).
+
+## Phase 4
+
+- D1. Before changes, all 73 existing tests passed with both tools and
+  both self-scan profiles. New pack tests failed on the missing release
+  and rule, and ast-grep reported the missing pytest configuration.
+  The tests now cover exact pins, dependency and ID conflicts, metadata,
+  opt-in gating, coverage counts and repeatability. Initial self-scans
+  caught three functions at CCN 11. Separating identity, membership and
+  override validation restored the original gate. Formatting, Clippy,
+  locked tests, 20 real rule cases, JSON and SARIF schema validation and
+  repeated local and CI profile scans passed.
+
+- D2. Tests first failed on unrecognized inheritance, the absent policy
+  command and missing cycle diagnostics. Two independent roots produced
+  identical reports from a three-layer policy. Pin changes, depth, invalid
+  references and rule and profile weakening are covered. All 80 tests,
+  formatting, Clippy, real rule suites, schema checks and repeat self-scans
+  passed. The documented example resolved to CCN 8. Compared with the
+  installed Phase 3 binary, clean, violating, incomplete and approved
+  legacy fixtures produced identical output in all five formats.
+
+- D3. The new CLI fixtures initially rejected the unknown cognitive
+  rule. A later duplicate-definition test exposed an unsafe baseline
+  match. Repeated symbols now receive no exemption. All 86 tests,
+  formatting, Clippy, pinned rule cases, schema validation and repeated
+  self-scans passed. A fresh macOS venv installed the hash-locked wheels.
+  The five-format Phase 3 comparison still passed for all four cases.
+
+- D4. The [initial profile and final benchmark](performance.md)
+  measured full and changed scans, subprocess costs and peak memory.
+  The cache tests first failed on the unrecognized option. A subsequent
+  foreign database test exposed missing application ID validation.
+  All 93 tests, formatting, Clippy, pinned rule suites and schemas
+  passed. Tests include content, path, versions, rule YAML, policy,
+  category and schema invalidation, corrupt rows and files, missing
+  approvals, incomplete analysis and bounded eviction. All five renderers
+  produced identical fresh and warm self-scan output for local and CI
+  profiles, changed files and an opt-in cognitive policy. The Phase 3
+  fixture comparison passed again. Two independent macOS arm64 release
+  builds produced identical archives and the extracted CLI passed doctor
+  and check.

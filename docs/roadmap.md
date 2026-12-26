@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Status: A1–A7, B1–B4 and C1–C3 implemented. See [verification](verification.md). Follow tasks
+Status: A1–A7, B1–B4, C1–C3 and D1–D4 implemented. See [verification](verification.md). Follow tasks
 in order, delivering one reviewed acceptance-tested increment at a time. P0 is
 the functional MVP across Phases 1–3; P1 hardening/extensibility follows, then P2.
 Do not begin later phases merely because earlier work is difficult.
@@ -53,6 +53,11 @@ without bypassing policy; subsequent full CI scan passes.
 | D2 | Policy inheritance | Pinned local/approved shared rules; protected minimum rules cannot be weakened |
 | D3 | Additional analyzer adapters | Evaluate FOSS cognitive complexity engine; preserve adapter boundary and metric provenance |
 | D4 | Cache and performance | Profile first; optional SQLite cache with validated keys; cached results equal fresh scan |
+
+**Exit gate:** Versioned packs and protected local inheritance work offline,
+the optional cognitive adapter has real fixture evidence, and repeated
+scans with and without caching agree. See [benchmark results](performance.md)
+and [verification](verification.md).
 
 No expansion into unsupported languages or new analyzers without proven
 coverage/reliability. Do not replace the required Lizard/ast-grep adapters.

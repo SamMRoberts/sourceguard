@@ -1,6 +1,6 @@
 use crate::domain::{Engine, Language, RuleId, Severity};
 use globset::{Glob, GlobSet, GlobSetBuilder};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::File,
@@ -8,6 +8,9 @@ use std::{
     path::Path,
 };
 use thiserror::Error;
+
+mod inheritance;
+pub use inheritance::Reference;
 
 pub const DEFAULT: &str = include_str!("default.yml");
 
@@ -33,20 +36,20 @@ fn present<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(
 struct Tool {
     enabled: bool,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Scope {
     Repository,
     Changed,
     Staged,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Baseline {
     Off,
     Enforce,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Profile {
     pub scope: Scope,
@@ -55,7 +58,7 @@ pub struct Profile {
     #[serde(default, deserialize_with = "present")]
     pub baseline_file: Option<String>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
     #[serde(default, deserialize_with = "present")]
@@ -67,6 +70,8 @@ pub struct Rule {
 #[serde(deny_unknown_fields)]
 struct Document {
     version: u32,
+    #[serde(default, deserialize_with = "present")]
+    extends: Option<Reference>,
     #[serde(default, deserialize_with = "present")]
     analyzers: Option<BTreeMap<Engine, Tool>>,
     #[serde(default, deserialize_with = "present")]
@@ -81,47 +86,34 @@ struct Document {
     profiles: Option<BTreeMap<String, Profile>>,
 }
 
+#[derive(Serialize)]
 pub struct Policy {
+    pub parents: Vec<Reference>,
     pub digest: String,
     pub languages: Vec<Language>,
     pub rules: BTreeMap<RuleId, Rule>,
     pub profiles: BTreeMap<String, Profile>,
     pub exclude: Vec<String>,
+    #[serde(skip)]
     pub exclusions: GlobSet,
     pub rule_packs: Vec<String>,
 }
 
+impl Policy {
+    pub(crate) fn cognitive(&self) -> bool {
+        self.rules
+            .get(&RuleId::Cg001)
+            .is_some_and(|r| r.severity != Severity::Off)
+    }
+}
 fn unique<T: Ord>(items: &[T]) -> bool {
     items.iter().collect::<BTreeSet<_>>().len() == items.len()
 }
-fn validate_packs(languages: &[Language], packs: &[String]) -> Result<(), ConfigError> {
-    if languages.is_empty() || !unique(languages) {
-        return Err(Invalid("expected distinct languages"));
-    }
-    let names = ["common", "rust", "python", "typescript"];
-    if !unique(packs)
-        || !packs.contains(&"common".into())
-        || packs.iter().any(|p| !names.contains(&p.as_str()))
-    {
-        return Err(Invalid("expected common and known distinct packs"));
-    }
-    for language in languages {
-        let required = match language {
-            Language::Rust => "rust",
-            Language::Python => "python",
-            Language::Typescript => "typescript",
-        };
-        if !packs.iter().any(|p| p == required) {
-            return Err(Invalid("missing language pack"));
-        }
-    }
-    Ok(())
-}
 fn validate_rules(rules: &BTreeMap<RuleId, Rule>) -> Result<(), ConfigError> {
     for (&id, rule) in rules {
-        match (id.language(), rule.max) {
-            (Some(_), None) => (),
-            (None, Some(max)) if max > 0 || id == RuleId::Pa001 => (),
+        match (id.engine(), rule.max) {
+            (Engine::AstGrep, None) => (),
+            (Engine::Lizard | Engine::Complexipy, Some(max)) if max > 0 || id == RuleId::Pa001 => {}
             _ => return Err(Invalid("invalid or missing rule maximum")),
         }
     }
@@ -178,6 +170,9 @@ fn decode(text: &str) -> Result<Document, ConfigError> {
 pub fn parse(text: &str) -> Result<Policy, ConfigError> {
     let doc = decode(text)?;
     validate_header(&doc)?;
+    if doc.extends.is_some() {
+        return Err(Invalid("inheritance requires a policy file"));
+    }
     resolve(doc, text)
 }
 fn validate_header(doc: &Document) -> Result<(), ConfigError> {
@@ -185,40 +180,56 @@ fn validate_header(doc: &Document) -> Result<(), ConfigError> {
         return Err(Invalid("expected version 1"));
     }
     if let Some(tools) = &doc.analyzers
-        && (tools.len() != 2 || tools.values().any(|tool| !tool.enabled))
+        && (tools.len() != 2
+            || tools.contains_key(&Engine::Complexipy)
+            || tools.values().any(|tool| !tool.enabled))
     {
         return Err(Invalid("both analyzers are required"));
     }
     Ok(())
 }
-fn resolve(doc: Document, text: &str) -> Result<Policy, ConfigError> {
-    let defaults = decode(DEFAULT)?;
-    let languages = doc.languages.or(defaults.languages).unwrap_or_default();
-    let rule_packs = doc.rule_packs.or(defaults.rule_packs).unwrap_or_default();
-    validate_packs(&languages, &rule_packs)?;
-    let mut rules = defaults.rules.unwrap_or_default();
-    rules.retain(|id, _| id.language().is_none_or(|l| languages.contains(&l)));
-    for (id, rule) in doc.rules.unwrap_or_default() {
+fn resolve_rules(
+    languages: &[Language],
+    rule_packs: &[String],
+    mut rules: BTreeMap<RuleId, Rule>,
+    overrides: BTreeMap<RuleId, Rule>,
+) -> Result<BTreeMap<RuleId, Rule>, ConfigError> {
+    if languages.is_empty() || !unique(languages) {
+        return Err(Invalid("expected distinct languages"));
+    }
+    let ids = crate::packs::select(rule_packs, languages)?;
+    rules.retain(|id, _| ids.contains(id));
+    for id in ids {
+        rules.entry(id).or_insert(Rule {
+            max: (id == RuleId::Cg001).then_some(15),
+            severity: Severity::Warning,
+        });
+    }
+    for (id, rule) in overrides {
         if rules.insert(id, rule).is_none() {
             return Err(Invalid("rule outside selected languages"));
         }
     }
     validate_rules(&rules)?;
+    Ok(rules)
+}
+fn resolve(doc: Document, text: &str) -> Result<Policy, ConfigError> {
+    let defaults = decode(DEFAULT)?;
+    let languages = doc.languages.or(defaults.languages).unwrap_or_default();
+    let rule_packs = doc.rule_packs.or(defaults.rule_packs).unwrap_or_default();
+    let rules = resolve_rules(
+        &languages,
+        &rule_packs,
+        defaults.rules.unwrap_or_default(),
+        doc.rules.unwrap_or_default(),
+    )?;
     let mut profiles = defaults.profiles.unwrap_or_default();
     profiles.extend(doc.profiles.unwrap_or_default());
     validate_profiles(&profiles)?;
     let exclude = doc.exclude.or(defaults.exclude).unwrap_or_default();
-    use sha2::{Digest, Sha256};
-    let hash = Sha256::new()
-        .chain_update(DEFAULT)
-        .chain_update([0])
-        .chain_update(text)
-        .finalize();
     Ok(Policy {
-        digest: format!(
-            "sha256:{}",
-            hash.iter().map(|b| format!("{b:02x}")).collect::<String>()
-        ),
+        parents: Vec::new(),
+        digest: digest(text),
         languages,
         rules,
         profiles,
@@ -227,7 +238,22 @@ fn resolve(doc: Document, text: &str) -> Result<Policy, ConfigError> {
         rule_packs,
     })
 }
+fn digest(text: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let hash = Sha256::new()
+        .chain_update(DEFAULT)
+        .chain_update([0])
+        .chain_update(text)
+        .finalize();
+    format!(
+        "sha256:{}",
+        hash.iter().map(|b| format!("{b:02x}")).collect::<String>()
+    )
+}
 pub fn load(path: &Path) -> Result<Policy, ConfigError> {
+    inheritance::load(path)
+}
+fn read_policy(path: &Path) -> Result<String, ConfigError> {
     let mut text = String::new();
     use std::os::unix::fs::OpenOptionsExt;
     let file = File::options()
@@ -241,7 +267,7 @@ pub fn load(path: &Path) -> Result<Policy, ConfigError> {
     if text.len() > 1_048_576 {
         return Err(Invalid("policy exceeds 1 MiB"));
     }
-    parse(&text)
+    Ok(text)
 }
 pub fn init(path: &Path) -> Result<(), ConfigError> {
     File::create_new(path)?.write_all(DEFAULT.as_bytes())?;

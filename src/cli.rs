@@ -30,6 +30,8 @@ pub struct Cli {
 enum Command {
     /// Create a policy without overwriting an existing file.
     Init,
+    /// Show the effective policy and verified parents as JSON.
+    Policy,
     /// Validate the policy and pinned analyzer versions.
     Doctor,
     /// Evaluate selected root-relative paths or the whole repository.
@@ -65,6 +67,9 @@ enum Baseline {
 #[derive(Args)]
 #[command(group(clap::ArgGroup::new("scope").args(["paths","changed","staged","base"])))]
 struct Scan {
+    /// Reuse observations in an existing private directory outside the project.
+    #[arg(long)]
+    cache_dir: Option<PathBuf>,
     /// Scan staged, unstaged and nonignored untracked working files.
     #[arg(long)]
     changed: bool,
@@ -156,7 +161,7 @@ impl Command {
                     profile: options.profile.as_deref().unwrap_or("ci"),
                     category: Category::All,
                 };
-                options.evaluate(runner, &request, None)
+                options.evaluate(runner, &request, None, None)
             }
             Command::Baseline(Baseline::Create { output, profile }) => {
                 let request = Request {
@@ -169,6 +174,7 @@ impl Command {
                 create(runner, &request, &output)
             }
             Command::Init => simple(config::init(&path).map_err(|e| e.to_string())),
+            Command::Policy => rules::policy(&path),
             Command::Doctor => simple(doctor(runner, &path)),
         }
     }
@@ -193,14 +199,19 @@ fn simple(result: Result<(), String>) -> ExitCode {
     }
 }
 fn doctor(runner: &Process, path: &Path) -> Result<(), String> {
-    config::load(path).map_err(|e| e.to_string())?;
-    let v = Tools::discover(runner).map_err(|e| e.to_string())?.versions;
+    let policy = config::load(path).map_err(|e| e.to_string())?;
+    let v = Tools::discover_for(runner, policy.cognitive())
+        .map_err(|e| e.to_string())?
+        .versions;
     writeln!(
         io::stdout().lock(),
-        "Python {}  Lizard {}  ast-grep {}",
+        "Python {}  Lizard {}  ast-grep {}{}",
         v.python,
         v.lizard,
-        v.ast_grep
+        v.ast_grep,
+        v.complexipy
+            .map(|s| format!("  Complexipy {s}"))
+            .unwrap_or_default()
     )
     .map_err(|e| e.to_string())
 }
@@ -225,7 +236,8 @@ impl Scan {
         } else {
             self.base.as_deref().map(scope::GitScope::Base)
         };
-        self.options.evaluate(runner, &request, mode)
+        self.options
+            .evaluate(runner, &request, mode, self.cache_dir.as_deref())
     }
 }
 impl Options {
@@ -234,13 +246,32 @@ impl Options {
         runner: &Process,
         request: &Request<'_>,
         mode: Option<scope::GitScope<'_>>,
+        cache_dir: Option<&Path>,
     ) -> ExitCode {
-        let mut ranges = Vec::new();
-        let result = if matches!(self.format, Format::Sarif) || self.sarif_output.is_some() {
-            application::scan_with_positions(runner, request, mode, &mut ranges)
-        } else {
-            application::scan_scoped(runner, request, mode)
+        let mut cache = match cache_dir
+            .map(|d| application::Cache::new(d, request.root))
+            .transpose()
+        {
+            Ok(cache) => cache,
+            Err(e) => {
+                return self.finish(ScanResult::incomplete(
+                    ErrorCode::Configuration,
+                    format!("invalid cache directory: {e}"),
+                ));
+            }
         };
+        let mut ranges = Vec::new();
+        let unicode = matches!(self.format, Format::Sarif) || self.sarif_output.is_some();
+        let result = application::scan_for_cli(
+            runner,
+            request,
+            mode,
+            cache.as_mut(),
+            unicode.then_some(&mut ranges),
+        );
+        if let Some(cache) = cache {
+            eprintln!("cache {}", cache.status);
+        }
         if runner.interrupted() {
             return self.finish(ScanResult::incomplete(
                 ErrorCode::Interrupted,

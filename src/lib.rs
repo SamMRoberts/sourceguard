@@ -5,6 +5,7 @@ mod catalog;
 pub mod cli;
 pub mod config;
 pub mod domain;
+mod packs;
 pub mod policy;
 pub mod report;
 pub mod scope;

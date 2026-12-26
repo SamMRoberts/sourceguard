@@ -1,0 +1,6 @@
+id: AP-PYTEST-001
+language: Python
+severity: warning
+message: Review overly broad exception assertion.
+rule:
+  pattern: pytest.raises(Exception)

@@ -202,7 +202,8 @@
       "type": "string",
       "enum": [
         "lizard",
-        "ast-grep"
+        "ast-grep",
+        "complexipy"
       ]
     },
     "EngineReport": {
@@ -397,7 +398,9 @@
         "PA001",
         "AP-RUST-001",
         "AP-PY-001",
-        "AP-TS-001"
+        "AP-TS-001",
+        "AP-PYTEST-001",
+        "CG001"
       ]
     },
     "ScopeReport": {

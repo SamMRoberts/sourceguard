@@ -2,15 +2,20 @@ use crate::{
     analyzers::{
         AnalysisError, Tools,
         ast_grep::{self, Hit},
+        complexipy,
         lizard::{self, Function},
         process::Runner,
     },
     baseline,
+    domain::Cognitive,
     scope::{ScopeError, Snapshot},
 };
 use thiserror::Error;
 
+mod cache;
 pub use crate::domain::Category;
+pub(crate) use cache::Cache;
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Observations {
     pub category: Category,
     pub functions: Vec<Function>,
@@ -24,6 +29,8 @@ pub enum DispatchError {
     Lizard(AnalysisError),
     #[error("ast-grep: {0}")]
     AstGrep(AnalysisError),
+    #[error("Complexipy: {0}")]
+    Complexipy(AnalysisError),
 }
 pub fn dispatch(
     runner: &dyn Runner,
@@ -31,41 +38,76 @@ pub fn dispatch(
     snap: &Snapshot,
     category: Category,
 ) -> Result<Observations, DispatchError> {
-    Ok(dispatch_detailed(runner, tools, snap, category)?.0)
+    Ok(
+        dispatch_detailed(runner, tools, snap, category, &ast_grep::Rules::standard())?
+            .observations,
+    )
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Detailed {
+    observations: Observations,
+    signatures: Vec<String>,
+    cognitive: Vec<Cognitive>,
 }
 fn dispatch_detailed(
     runner: &dyn Runner,
     tools: &Tools,
     snap: &Snapshot,
     category: Category,
-) -> Result<(Observations, Vec<String>), DispatchError> {
-    let mut signatures = Vec::new();
-    let mut result = Observations {
-        category,
-        functions: Vec::new(),
-        hits: Vec::new(),
+    rules: &ast_grep::Rules,
+) -> Result<Detailed, DispatchError> {
+    let mut batch = Detailed {
+        observations: Observations {
+            category,
+            functions: vec![],
+            hits: vec![],
+        },
+        signatures: vec![],
+        cognitive: vec![],
     };
     snap.verify()?;
     for names in snap.names().chunks(256) {
         if category != Category::Antipatterns {
-            let functions = lizard::detailed(runner, tools, snap.dir(), names)
-                .map_err(DispatchError::Lizard)?;
-            for (row, signature) in functions {
-                result.functions.push(row);
-                signatures.push(signature);
-            }
+            batch.metrics(runner, tools, snap.dir(), names)?;
         }
         if category != Category::Complexity {
-            let hits = ast_grep::analyze(runner, tools, snap.dir(), names)
+            let hits = ast_grep::analyze_with(runner, tools, snap.dir(), names, rules)
                 .map_err(DispatchError::AstGrep)?;
-            result.hits.extend(hits);
+            batch.observations.hits.extend(hits);
         }
     }
     snap.verify()?;
-    remap(snap, &mut result)?;
-    Ok((result, signatures))
+    remap(snap, &mut batch)?;
+    Ok(batch)
 }
-fn remap(snap: &Snapshot, result: &mut Observations) -> Result<(), ScopeError> {
+impl Detailed {
+    fn metrics(
+        &mut self,
+        runner: &dyn Runner,
+        tools: &Tools,
+        dir: &Path,
+        names: &[&str],
+    ) -> Result<(), DispatchError> {
+        if tools.versions.complexipy.is_some() {
+            self.cognitive.extend(
+                complexipy::analyze(runner, tools, dir, names)
+                    .map_err(DispatchError::Complexipy)?,
+            );
+        }
+        let functions =
+            lizard::detailed(runner, tools, dir, names).map_err(DispatchError::Lizard)?;
+        for (row, signature) in functions {
+            self.observations.functions.push(row);
+            self.signatures.push(signature);
+        }
+        Ok(())
+    }
+}
+fn remap(snap: &Snapshot, batch: &mut Detailed) -> Result<(), ScopeError> {
+    for item in &mut batch.cognitive {
+        item.file = snap.original(&item.file)?;
+    }
+    let result = &mut batch.observations;
     for row in &mut result.functions {
         row.file = snap.original(&row.file)?;
     }
@@ -102,28 +144,48 @@ pub fn scan_scoped(
     request: &Request<'_>,
     scope: Option<scope::GitScope<'_>>,
 ) -> ScanResult {
-    execute(runner, request, scope, Intent::Scan).0
+    scan_for_cli(runner, request, scope, None, None)
 }
 pub(crate) fn prepare_baseline(
     runner: &dyn Runner,
     request: &Request<'_>,
 ) -> (ScanResult, Option<Vec<u8>>) {
-    execute(runner, request, None, Intent::Create)
+    execute(
+        runner,
+        request,
+        None,
+        Intent {
+            create: true,
+            cache: None,
+            ranges: None,
+        },
+    )
 }
 use crate::domain::Range;
 
-enum Intent<'a> {
-    Scan,
-    Create,
-    Unicode(&'a mut Vec<Range>),
+struct Intent<'a> {
+    create: bool,
+    cache: Option<&'a mut Cache>,
+    ranges: Option<&'a mut Vec<Range>>,
 }
-pub(crate) fn scan_with_positions(
+pub(crate) fn scan_for_cli(
     runner: &dyn Runner,
     request: &Request<'_>,
     scope: Option<scope::GitScope<'_>>,
-    ranges: &mut Vec<Range>,
+    cache: Option<&mut Cache>,
+    ranges: Option<&mut Vec<Range>>,
 ) -> ScanResult {
-    execute(runner, request, scope, Intent::Unicode(ranges)).0
+    execute(
+        runner,
+        request,
+        scope,
+        Intent {
+            create: false,
+            cache,
+            ranges,
+        },
+    )
+    .0
 }
 
 type Failure = (ErrorCode, String);
@@ -153,26 +215,29 @@ fn run_scan(
         .get(request.profile)
         .ok_or((ErrorCode::Configuration, "unknown profile".into()))?;
     let scope = effective_scope(request, profile, scope);
-    let tools = Tools::discover(runner).map_err(tool_failure)?;
+    let tools = Tools::discover_for(runner, policy.cognitive()).map_err(tool_failure)?;
     let kind = kind(request, scope);
-    let full = matches!(kind, Kind::Repository) && request.category == Category::All;
-    let approval = profile
-        .baseline_file
-        .as_ref()
-        .map(|name| request.config.with_file_name(name));
-    let plan = BaselinePlan::resolve(
-        matches!(intent, Intent::Create),
-        full,
-        approval,
-        &policy.digest,
-        &tools.versions,
-    )?;
+    let rules = ast_grep::Rules::selected(policy.rules.keys().copied());
+    let plan = BaselinePlan::prepare(request, profile, &kind, &intent, (&policy, &tools.versions))?;
     let snap = scope::capture_scoped(runner, request.root, request.paths, &policy, scope)
         .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
-    let outcome = dispatch_detailed(runner, &tools, &snap, request.category);
+    let fresh = || dispatch_detailed(runner, &tools, &snap, request.category, &rules);
+    let outcome = if let Some(cache) = intent.cache {
+        let key = cache::key(
+            &snap,
+            request,
+            &policy,
+            &tools.versions,
+            &rules.yaml(),
+            cache::SCHEMA,
+        );
+        cache.run(&snap, key, fresh)
+    } else {
+        fresh()
+    };
     let mut evaluation = Evaluation::new(kind, profile.fail_on);
     let output = plan.evaluate(&mut evaluation, outcome, &snap, &policy)?;
-    if let Intent::Unicode(ranges) = intent {
+    if let Some(ranges) = intent.ranges {
         *ranges = snap
             .unicode_ranges(&evaluation.findings)
             .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
@@ -204,17 +269,32 @@ enum BaselinePlan {
     },
 }
 impl BaselinePlan {
+    fn prepare(
+        request: &Request<'_>,
+        profile: &config::Profile,
+        kind: &Kind,
+        intent: &Intent<'_>,
+        (policy, versions): (&Policy, &Versions),
+    ) -> Result<Self, Failure> {
+        let full = matches!(kind, Kind::Repository) && request.category == Category::All;
+        let approval = profile
+            .baseline_file
+            .as_ref()
+            .map(|name| request.config.with_file_name(name));
+        Self::resolve(intent.create, full, approval, policy, versions)
+    }
+
     fn resolve(
         creating: bool,
         full: bool,
         file: Option<PathBuf>,
-        digest: &str,
+        policy: &Policy,
         versions: &Versions,
     ) -> Result<Self, Failure> {
         if !creating && file.is_none() {
             return Ok(Self::Off);
         }
-        let provenance = baseline::Provenance::new(digest, versions).map_err(baseline_failure)?;
+        let provenance = baseline::Provenance::new(policy, versions).map_err(baseline_failure)?;
         match (creating, file) {
             (true, None) if full => Ok(Self::Create(provenance)),
             (false, Some(name)) => Ok(Self::Enforce {
@@ -231,20 +311,29 @@ impl BaselinePlan {
     fn evaluate(
         self,
         evaluation: &mut Evaluation,
-        outcome: Result<(Observations, Vec<String>), DispatchError>,
+        outcome: Result<Detailed, DispatchError>,
         snap: &Snapshot,
         policy: &Policy,
     ) -> Result<Option<Vec<u8>>, Failure> {
         match outcome {
-            Ok((observations, signatures)) => {
-                (evaluation.status, evaluation.findings) = policy::evaluate(
+            Ok(Detailed {
+                observations,
+                signatures,
+                cognitive,
+            }) => {
+                (evaluation.status, evaluation.findings) = policy::evaluate_with_cognitive(
                     policy,
                     evaluation.fail_on,
                     &observations.functions,
                     &observations.hits,
+                    &cognitive,
                 );
-                self.apply(evaluation, snap, (&observations.functions, &signatures))
-                    .map_err(baseline_failure)
+                self.apply(
+                    evaluation,
+                    snap,
+                    (&observations.functions, &signatures, &cognitive),
+                )
+                .map_err(baseline_failure)
             }
             Err(error) => {
                 evaluation.errors.push(Diagnostic {
@@ -260,9 +349,17 @@ impl BaselinePlan {
         self,
         result: &mut Evaluation,
         snap: &Snapshot,
-        (functions, signatures): (&[Function], &[String]),
+        (functions, signatures, cognitive): (&[Function], &[String], &[Cognitive]),
     ) -> Result<Option<Vec<u8>>, baseline::Error> {
-        let entries = || baseline::entries(snap.sources(), functions, signatures, &result.findings);
+        let entries = || {
+            baseline::entries(
+                snap.sources(),
+                functions,
+                signatures,
+                cognitive,
+                &result.findings,
+            )
+        };
         match self {
             Self::Create(provenance) if result.status == Status::Passed => {
                 Ok(Some(provenance.encode(entries()?)?))
@@ -376,8 +473,12 @@ fn tool_failure(e: ToolError) -> Failure {
 fn applicable(policy: &Policy, c: &Coverage) -> (usize, usize) {
     let mut metrics = 0;
     let mut patterns = 0;
+    let mut counted = std::collections::BTreeSet::new();
     for (id, rule) in &policy.rules {
-        if rule.severity == Severity::Off {
+        if rule.severity == Severity::Off || id.engine() == Engine::Complexipy {
+            continue;
+        }
+        if !counted.insert(id.language()) {
             continue;
         }
         match id.language() {
@@ -396,30 +497,32 @@ fn engines(
     category: Category,
 ) -> Vec<EngineReport> {
     let (metrics, patterns) = applicable(policy, c);
-    let engine = |id, version: String, selected: bool, count, evidence: &str| EngineReport {
-        id,
-        version,
-        status: if !selected {
-            EngineStatus::NotSelected
-        } else if count == 0 {
-            EngineStatus::NotApplicable
-        } else {
-            EngineStatus::Complete
-        },
-        submitted: Some(if selected { c.eligible } else { 0 }),
-        applicable: count,
-        evidence: if selected && c.eligible > 0 {
-            evidence.into()
-        } else {
-            "no files submitted".into()
-        },
-    };
-    vec![
+    let engine =
+        |id, version: String, selected: bool, count, submitted, evidence: &str| EngineReport {
+            id,
+            version,
+            status: if !selected {
+                EngineStatus::NotSelected
+            } else if count == 0 {
+                EngineStatus::NotApplicable
+            } else {
+                EngineStatus::Complete
+            },
+            submitted: Some(if selected { submitted } else { 0 }),
+            applicable: count,
+            evidence: if selected && submitted > 0 {
+                evidence.into()
+            } else {
+                "no files submitted".into()
+            },
+        };
+    let mut reports = vec![
         engine(
             Engine::Lizard,
             versions.lizard.clone(),
             category != Category::Antipatterns,
             metrics,
+            c.eligible,
             "CSV cannot confirm files without functions",
         ),
         engine(
@@ -427,7 +530,19 @@ fn engines(
             versions.ast_grep.clone(),
             category != Category::Complexity,
             patterns,
+            c.eligible,
             "per-file trace verified",
         ),
-    ]
+    ];
+    if let Some(version) = &versions.complexipy {
+        reports.push(engine(
+            Engine::Complexipy,
+            version.clone(),
+            category != Category::Antipatterns,
+            c.python,
+            c.python,
+            "Python only, per-file responses verified",
+        ));
+    }
+    reports
 }

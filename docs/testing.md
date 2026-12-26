@@ -118,3 +118,11 @@ from scanning, compare agent and terminal results, preserve the policy
 digest and verify an invalid input blocks the full gate. The release
 test checks the extracted guide and instructions. The Ubuntu Rust job
 runs the replay and the independent quality job gates the entire checkout.
+
+## Phase 4
+
+Run the full suite with the updated Python lock. The packs, inheritance,
+cognitive and cache integration targets exercise opt-in behavior. Run
+the [performance harness](performance.md) separately in release mode.
+Check fresh, cold and warm output equality before interpreting timings.
+Never use a cached report as the required hosted gate.

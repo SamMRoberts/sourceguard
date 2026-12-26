@@ -146,3 +146,59 @@ explanations. Resolve thresholds and severities from the validated policy.
 Catalog discovery also works before init. Keep regression data in the
 binary so installed commands test the exact shipped rules without loading
 downstream ast-grep configuration. Updates require a reviewed rebuild.
+
+### D1 — Reviewed pack releases
+
+Give each embedded pack an independent release and exact dependencies in
+src/packs.rs. A new release ships with reviewed YAML, stable typed IDs,
+catalog guidance and snapshots in the binary. Changing detection requires
+a new pin. Assign a new ID if the rule meaning changes. This requires a
+rebuild but keeps repository data out of executable and plugin discovery.
+The original three-rule baseline digest remains stable for existing
+policies. Opt-in rules participate in the approval digest.
+
+### D2 — Single-parent policy inheritance
+
+A local SHA-256 pin gives every shared release an immutable identity.
+One parent prevents competing merge orders. Every inherited setting
+is mandatory and each layer can tighten the preceding minimum. Bounded
+adjacent reads reuse the policy loader. Deployment supplies reviewed
+files before the offline scan. Trust still starts with CI's protected
+entry point. Existing standalone policy files and digests are unchanged.
+
+### D3 — Cognitive complexity evaluation
+
+Evaluated two MIT-licensed Python engines. Both can run separately from
+the MIT Rust CLI. Neither adds Rust or TypeScript cognitive coverage.
+
+- [Complexipy 9.0.0](https://pypi.org/project/complexipy/9.0.0/) shipped
+  in November 2026 with native wheels for both targets, a Rust scorer
+  and no additional Python runtime dependencies. The API supplies
+  locations, scores, suppression control and parse failures. Seven fresh
+  isolated CPython invocations on macOS arm64 scoring a five-line nested
+  function took a median 29.5 ms including import. This excludes the
+  separate version probe. Batch to amortize startup. Use the local API
+  to avoid project discovery, cache writes and optional online features.
+- [cognitive-complexity 1.3.0](https://pypi.org/project/cognitive-complexity/)
+  last released in August 2022. The project describes an approximation.
+  Its API expects Python AST nodes. We would need to enumerate functions,
+  qualify names and recover source ranges ourselves. Rejected before
+  timing due to that extra integration work and older release history.
+  No relative speed or accuracy claim is made.
+
+Select Complexipy as an optional subprocess with its own version, ranges,
+coverage and observations. Tests verify flat and nested decisions,
+suppression handling and malformed Python. Never infer equivalent
+scores from Lizard or apply Python thresholds to untested languages.
+
+### D4 — Opt-in whole-snapshot SQLite reuse
+
+The [benchmark](performance.md) showed substantial repeated analyzer
+cost even on three files. A whole-snapshot entry avoids partial coverage
+merges and keeps concurrency unchanged. Local users can trade disk space
+and exact-repeat dependence for measured warm-scan savings. CI and
+approval creation remain fresh. Use rusqlite 0.44.0 and libsqlite3-sys
+0.41.0 (MIT) with bundled public-domain SQLite 3.55.0 for consistent
+behavior on both targets. The lock adds MIT-compatible build tools and
+fallible iterators. Release packaging includes the crate notices. A C
+compiler is needed to build the bundled library.

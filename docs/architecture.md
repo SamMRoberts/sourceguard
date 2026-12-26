@@ -30,7 +30,7 @@ ast-grep matches syntax. Both remain required in the default full scan.
 | Error handling | Typed domain errors (e.g. thiserror); application context at CLI boundary |
 | Tests | Cargo unit/integration tests, fixture repositories, real pinned analyzer tests |
 | Packaging | Cargo and native tar archives with SHA-256 manifests and analyzer locks |
-| Future cache | SQLite only after measured need, Phase 4 |
+| Optional local cache | SQLite via rusqlite, bounded to four complete snapshots |
 | License | MIT for SourceGuard; preserve dependency notices |
 
 Initial supported platforms: macOS (Apple Silicon) and Linux x86_64; Windows is
@@ -50,6 +50,8 @@ flowchart TD
   C --> D
   D --> L[Lizard adapter]
   D --> S[ast-grep adapter]
+  D --> X[Optional Complexipy subprocess]
+  X --> N
   L --> N[Normalized metrics and findings]
   S --> N
   N --> P
@@ -72,13 +74,17 @@ src/
   cli.rs
   cli/rules.rs         # Discovery and bundled test commands
   application.rs
+  application/cache.rs # Opt-in SQLite observation reuse
   domain.rs            # Metric, Finding, RuleId, Severity, ScanResult
   catalog.rs           # Shared intent, remediation and explanation text
+  packs.rs             # Embedded releases, dependencies and ID ownership
+  config/inheritance.rs # Bounded local parent resolution and protected overrides
   config.rs
   default.yml
   scope/               # Filesystem/Git scope and snapshot mapping
   analyzers/
     mod.rs
+    complexipy.rs      # Optional Python scores via embedded complexipy.py
     lizard.rs
     ast_grep.rs
     process.rs
@@ -134,8 +140,10 @@ trait ScopeResolver {
 
 Phase 1 uses functions over a shared snapshot and typed observations.
 The process runner is separately injectable for timeout, version, malformed output
-and error tests. Avoid interfaces for trivial pure functions. Store observations
-only for the current scan; no persistence dependency for core functionality.
+and error tests. Avoid interfaces for trivial pure functions. Observations live only for the current scan by default. With the
+[local cache](performance.md), a verified hit replaces analyzer dispatch
+after snapshot capture. Coverage, policy evaluation, baseline comparison
+and rendering still run. Errors and final gate decisions are never cached.
 
 ## Coding agents
 

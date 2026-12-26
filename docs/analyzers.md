@@ -146,7 +146,7 @@ rule-tests and its snapshots. Reproduce tests/golden/patterns.json from
 tests/fixtures/patterns with
 `ast-grep scan -c ../../../sgconfig.yml --json=compact -j 1 hit.py hit.rs hit.ts`.
 The adapter uses the same embedded YAML, explicit private config and
-`--inspect entity`. Require all three rules, per-file language and application
+`--inspect entity`. Require all selected structural rules, per-file language and application
 counts or a verified zero-byte file, and matching totals. Convert byte offsets
 to one-based byte columns and check native character positions and match text.
 Conservatively reject `ast-grep-ignore` marker text, including literals.
@@ -154,11 +154,61 @@ Conservatively reject `ast-grep-ignore` marker text, including literals.
 ## Bundled regression command
 
 `sourceguard rules test` stages the embedded scan YAML, reviewed config,
-three fixture files and their committed snapshots in a private directory.
+four fixture files and their committed snapshots in a private directory.
 It runs `ast-grep test -c sgconfig.yml --color never` through the bounded
 runner. With 0.51.4, each suite prints a PASS record with five dots.
 A changed snapshot produced a FAIL record and a nonzero status. Require
-success, empty stderr, all three complete PASS records and the matching
+success, empty stderr, all four complete PASS records and the matching
 summary. Only trusted IDs are reported. Review the fixture count and
 output contract when adding cases or upgrading the pin. Continue running
 the direct command in the trusted checkout alongside this installed check.
+
+## Optional pytest pack
+
+AP-PYTEST-001 (warning, Python .py) matches `pytest.raises(Exception)`.
+An unrelated failure can satisfy a broad test assertion. Prefer the
+expected exception such as `pytest.raises(KeyError)` and test that other
+exceptions propagate. Deliberate broad assertions and a shadowed pytest
+name can match. Aliases and calls with additional arguments are outside
+this pattern. See rule-tests/pytest.yml for the five pinned cases.
+No test framework is imported or executed. The adapter checks the exact
+number of rules applied per file and counts applicable files once.
+
+## Python cognitive complexity
+
+Enable the optional Python pack alongside the required packs. For example
+
+```yaml
+version: 1
+rule_packs: [common, rust, python, typescript, python-cognitive@1.0.0]
+rules:
+  CG001: {max: 15, severity: warning}
+```
+
+The example shows the pack default. Use a positive maximum. Python and
+python@1.0.0 are dependencies. The analyzers map still describes the two
+required tools. Enabling CG001 adds Complexipy to doctor, full checks
+and complexity scans. Off disables it. Update consumers with closed
+engine or ID lists before opting in.
+
+CG001 uses Complexipy 9.0.0 function scores, reported as
+`cognitive_complexity` with analyzer `complexipy`. Two nested ifs score
+3 versus 2 for two sequential ifs in the fixture. Review nesting and
+simplify decisions where appropriate. Complex branching may be justified.
+Scores are engine specific and distinct from CCN. Nested definitions may
+contribute to their enclosing function. Module-level logic is excluded.
+Only .py inputs are supported. No Python inputs gives not_applicable and
+an antipattern-only scan reports not_selected.
+
+An isolated Python subprocess imports the pinned package from the venv.
+An embedded bridge calls code_complexity on UTF-8 snapshot text with
+no_ignore=True and with_plans=False. It never imports repository modules.
+Each file must produce one ordered JSON row, even without functions.
+Invalid input, diagnostics, malformed rows, missing files and impossible
+ranges fail dispatch. The normal timeout, batch and stream bounds apply.
+
+Approvals bind the optional tool version through the toolchain digest.
+CG001 compares path, symbol and function source with normalized newlines
+and trailing whitespace removed. A line shift can match. A body edit
+requires fresh review even if the score improves. Duplicate names in
+one file are ambiguous and receive no exemption.

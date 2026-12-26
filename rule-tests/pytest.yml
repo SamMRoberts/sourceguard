@@ -1,0 +1,8 @@
+id: AP-PYTEST-001
+valid:
+  - "with pytest.raises(ValueError): f()"
+  - "with helper.raises(Exception): f()"
+  - "with pytest.raises(Exception, match='bad'): f()"
+invalid:
+  - "with pytest.raises(Exception): f()"
+  - "def test_read():\n    with pytest.raises(Exception) as caught:\n        read()"

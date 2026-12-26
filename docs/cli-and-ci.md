@@ -6,10 +6,11 @@ Status: All commands in the table are implemented.
 
 | Command | Purpose | Phase |
 |---|---|---|
+| `sourceguard policy` | Show effective JSON settings and verified parent pins | 4 |
 | `sourceguard init` | Write default policy; don't overwrite | 1 |
 | `sourceguard scan` | Full root scan; findings report | 1 |
 | `sourceguard scan src/file.rs` | Scan explicit in-root path(s) | 1 |
-| `sourceguard scan --only complexity` | Lizard checks only, clearly limited | 1 |
+| `sourceguard scan --only complexity` | Lizard and enabled cognitive metrics, clearly limited | 1 |
 | `sourceguard scan --only antipatterns` | ast-grep checks only, clearly limited | 1 |
 | `sourceguard scan --format json` | Canonical machine report | 1 |
 | `sourceguard check --profile ci` | Apply CI scope and enforce gate | 2 |
@@ -40,6 +41,11 @@ use inclusive lines, percent-escaped command data and escaped property
 separators. Operational errors generate error annotations and stderr
 diagnostics. The process exit code decides the gate, including when a
 warning fails a stricter profile.
+
+Only `scan` accepts `--cache-dir DIR`. Use a trusted private directory
+outside the scan root. Diagnostics go to stderr. Unsafe destinations
+exit 2. An unavailable or corrupt cache falls back to fresh analysis.
+See [cache behavior](performance.md). The CI check stays uncached.
 
 ## Exit contract
 

@@ -11,7 +11,9 @@ Use Python 3.14.10 with venv and pip, Node 20+ with npm, and Git for Git
 scopes. Select the native platform package for Linux x86_64 with glibc or
 Apple silicon macOS. The CLI checks exact versions of Python, Lizard 1.26.2
 and ast-grep 0.51.4. Installation requires access to the pinned packages.
-Subsequent scans run offline.
+Subsequent scans run offline. The lock includes the Complexipy 9.0.0
+wheel for standard CPython 3.14 on the two supported platforms. Only
+policies enabling CG001 require it at runtime.
 
 ```sh
 set -e
