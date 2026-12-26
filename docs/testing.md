@@ -108,3 +108,13 @@ as `target/sarif.schema.json`. Verify SHA-256
 Run `sourceguard check --format sarif >target/result.sarif`, then
 `python -c 'import json,jsonschema; jsonschema.validate(json.load(open("target/result.sarif")), json.load(open("target/sarif.schema.json")))'`.
 Schema validation is a development check. Scans never fetch schemas.
+
+## Agent workflow
+
+Run `cargo test --locked --test agent --test rules --test downstream`.
+The [walkthrough](coding-agents.md) and the temporary Git replay share
+checked examples. The tests run trusted Python fixture tests separately
+from scanning, compare agent and terminal results, preserve the policy
+digest and verify an invalid input blocks the full gate. The release
+test checks the extracted guide and instructions. The Ubuntu Rust job
+runs the replay and the independent quality job gates the entire checkout.

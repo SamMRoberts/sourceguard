@@ -39,3 +39,7 @@ covers Rust, Python and TypeScript. Review [analyzer coverage](docs/analyzers.md
 and [exit codes](docs/cli-and-ci.md). Lizard cannot confirm per-file coverage
 for files without functions. Structural matches are heuristics. SourceGuard
 cannot establish semantic correctness or complete language coverage.
+
+For agent use, run `sourceguard rules test` and follow the worked
+example in `docs/coding-agents.md`. Merge `examples/downstream/AGENTS.md`
+into the downstream repository instructions. The archive's root AGENTS.md is for SourceGuard development.

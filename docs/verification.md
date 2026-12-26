@@ -130,3 +130,13 @@ The Linux release test suite and the three rule snapshot suites also passed.
   Removing successful stdout also failed. Self-scans identified overly
   complex reporting, validation and test cases. Shared catalog descriptions,
   separate result verification and independent policy tests addressed them.
+
+- C3. The downstream tests failed first on missing instructions. The archive
+  test independently reported the missing template. In a disposable Git
+  project the locally installed C2 CLI identified AP-PY-001 on lines 4–5
+  of counts.py. Both the terminal and agent changed scans and the full
+  check exited 1. Returning None explicitly kept both behavior tests green.
+  Changed, staged and full checks then exited 0 with both analyzers and
+  the original policy digest. The automated replay also verifies incomplete
+  input exits 3 in both views. The C1 renderer fix passed the subsequent
+  [hosted full gate](https://github.com/SamMRoberts/sourceguard/actions/runs/51971111597).

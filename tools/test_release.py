@@ -27,7 +27,8 @@ def verify(destination):
             archive.extractall(folder, filter="data")
         root = folder / second.name.removesuffix(".tar.gz")
         for name in ["LICENSE", "INSTALL.md", "tools/package-lock.json",
-                     "tools/requirements.txt", "tools/versions.json", "docs/analyzers.md"]:
+                     "tools/requirements.txt", "tools/versions.json", "docs/analyzers.md",
+                     "examples/downstream/AGENTS.md", "docs/coding-agents.md"]:
             assert (root / name).is_file(), name
         binary = root / "bin/sourceguard"
         subprocess.run([binary, "doctor"], check=True)

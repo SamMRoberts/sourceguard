@@ -54,6 +54,14 @@ alongside the Rust checks. Git scopes are documented below.
 by rule and keeps locations in scan order. Treat paths and symbols as data.
 Require a successful full check before accepting a change.
 
+## Coding agents
+
+Merge the [downstream AGENTS.md section](examples/downstream/AGENTS.md)
+into your existing instructions. Follow the [worked example](docs/coding-agents.md)
+for Codex, GitHub Copilot, Claude Code or another CLI-capable agent.
+It reproduces a Python finding, preserves behavior and verifies the full
+gate without changing policy.
+
 ## Rule reference and tests
 
 ```sh

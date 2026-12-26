@@ -59,7 +59,7 @@ flowchart TD
   R --> E[Exit status]
 ```
 
-## Phase 1 layout and planned extensions
+## Package layout
 
 ```text
 Cargo.toml
@@ -84,7 +84,8 @@ src/
     process.rs
   policy.rs
   report.rs
-  report/              # Agent and SARIF projections of ScanResult
+  report/              # Agent and SARIF projections, rule reference
+examples/downstream/   # Reusable AGENTS.md for CLI clients
 rules/
   rust/
   python/
@@ -135,6 +136,13 @@ Phase 1 uses functions over a shared snapshot and typed observations.
 The process runner is separately injectable for timeout, version, malformed output
 and error tests. Avoid interfaces for trivial pure functions. Store observations
 only for the current scan; no persistence dependency for core functionality.
+
+## Coding agents
+
+Agents are CLI clients. The [integration guide](coding-agents.md) uses
+changed and staged feedback, behavior tests and a full check. The client
+owns code edits and must verify exit status, report completeness and
+coverage. The trusted CI check remains independent of the client.
 
 ## Execution invariants
 

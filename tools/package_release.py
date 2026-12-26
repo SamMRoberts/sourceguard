@@ -50,7 +50,8 @@ def notices(host):
 def members(host, binary):
     files = {"bin/sourceguard": binary, "LICENSE": ROOT / "LICENSE",
              "INSTALL.md": ROOT / "docs/INSTALL.md",
-             "examples/sourceguard.yml": ROOT / "sourceguard.yml"}
+             "examples/sourceguard.yml": ROOT / "sourceguard.yml",
+             "examples/downstream/AGENTS.md": ROOT / "examples/downstream/AGENTS.md"}
     for name in ["requirements.txt", "versions.json", "package.json", "package-lock.json"]:
         files[f"tools/{name}"] = ROOT / "tools" / name
     for path in (ROOT / "docs").glob("*.md"):
