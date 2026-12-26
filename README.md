@@ -71,6 +71,8 @@ sourceguard explain AP-RUST-001
 sourceguard rules test
 ```
 
+Use [versioned packs](docs/policy-and-findings.md#versioned-rule-packs) to pin
+language rules or enable the optional pytest check.
 List and explain show effective settings, with built-in defaults available
 outside a project. The test command runs the bundled ast-grep cases and
 snapshots anywhere the pinned tools are installed. See

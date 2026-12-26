@@ -1,4 +1,4 @@
-use super::{RULES, Runner, Tools};
+use super::{RuleId, Runner, Tools};
 use crate::analyzers::process::RunError;
 use std::{fs, io, path::Path};
 use thiserror::Error;
@@ -18,27 +18,47 @@ pub enum RegressionError {
 // Stage the same embedded YAML used for scans. No project configuration or
 // custom language libraries participate in this command.
 const CASES_PER_SUITE: usize = 5;
-const SUITES: [(&str, &str, &str); 3] = [
-    (
-        "AP-RUST-001",
-        include_str!("../../../rule-tests/rust.yml"),
-        include_str!("../../../rule-tests/__snapshots__/AP-RUST-001-snapshot.yml"),
-    ),
-    (
-        "AP-PY-001",
-        include_str!("../../../rule-tests/python.yml"),
-        include_str!("../../../rule-tests/__snapshots__/AP-PY-001-snapshot.yml"),
-    ),
-    (
-        "AP-TS-001",
-        include_str!("../../../rule-tests/typescript.yml"),
-        include_str!("../../../rule-tests/__snapshots__/AP-TS-001-snapshot.yml"),
-    ),
+pub(super) struct Suite {
+    pub id: RuleId,
+    pub label: &'static str,
+    pub yaml: &'static str,
+    cases: &'static str,
+    snapshot: &'static str,
+}
+
+pub(super) const SUITES: &[Suite] = &[
+    Suite {
+        id: RuleId::RustUnwrap,
+        label: "AP-RUST-001",
+        yaml: include_str!("../../../rules/rust/unwrap.yml"),
+        cases: include_str!("../../../rule-tests/rust.yml"),
+        snapshot: include_str!("../../../rule-tests/__snapshots__/AP-RUST-001-snapshot.yml"),
+    },
+    Suite {
+        id: RuleId::PythonPass,
+        label: "AP-PY-001",
+        yaml: include_str!("../../../rules/python/pass.yml"),
+        cases: include_str!("../../../rule-tests/python.yml"),
+        snapshot: include_str!("../../../rule-tests/__snapshots__/AP-PY-001-snapshot.yml"),
+    },
+    Suite {
+        id: RuleId::TypescriptCatch,
+        label: "AP-TS-001",
+        yaml: include_str!("../../../rules/typescript/catch.yml"),
+        cases: include_str!("../../../rule-tests/typescript.yml"),
+        snapshot: include_str!("../../../rule-tests/__snapshots__/AP-TS-001-snapshot.yml"),
+    },
+    Suite {
+        id: RuleId::PytestRaises,
+        label: "AP-PYTEST-001",
+        yaml: include_str!("../../../rules/pytest/raises.yml"),
+        cases: include_str!("../../../rule-tests/pytest.yml"),
+        snapshot: include_str!("../../../rule-tests/__snapshots__/AP-PYTEST-001-snapshot.yml"),
+    },
 ];
 
 fn stage(dir: &Path) -> io::Result<()> {
     fs::create_dir(dir.join("rules"))?;
-    fs::write(dir.join("rules/catalog.yml"), RULES)?;
     fs::write(
         dir.join("sgconfig.yml"),
         include_str!("../../../sgconfig.yml"),
@@ -46,7 +66,15 @@ fn stage(dir: &Path) -> io::Result<()> {
     let tests = dir.join("rule-tests");
     let snapshots = tests.join("__snapshots__");
     fs::create_dir_all(&snapshots)?;
-    for (id, cases, snapshot) in SUITES {
+    for Suite {
+        label: id,
+        cases,
+        snapshot,
+        yaml,
+        ..
+    } in SUITES
+    {
+        fs::write(dir.join(format!("rules/{id}.yml")), yaml)?;
         fs::write(tests.join(format!("{id}.yml")), cases)?;
         fs::write(snapshots.join(format!("{id}-snapshot.yml")), snapshot)?;
     }
@@ -70,7 +98,8 @@ pub fn test_rules(
 fn verify(result: std::process::Output) -> Result<Vec<&'static str>, RegressionError> {
     let output = std::str::from_utf8(&result.stdout).map_err(|_| RegressionError::Incomplete)?;
     let mut passed = Vec::new();
-    for (id, _, _) in SUITES {
+    for suite in SUITES {
+        let id = suite.label;
         let failure = format!("FAIL {id} ");
         if output.lines().any(|s| s.starts_with(&failure)) {
             return Err(RegressionError::Failed(id));
@@ -91,4 +120,22 @@ fn verify(result: std::process::Output) -> Result<Vec<&'static str>, RegressionE
         return Err(RegressionError::Incomplete);
     }
     Ok(passed)
+}
+
+#[test]
+fn embedded_metadata_and_fixture_ids_agree() {
+    let mut ids = std::collections::BTreeSet::new();
+    for suite in SUITES {
+        assert!(ids.insert(suite.id));
+        assert!(crate::packs::owner(suite.id).is_some());
+        assert_eq!(serde_json::to_value(suite.id).unwrap(), suite.label);
+        for yaml in [suite.yaml, suite.cases, suite.snapshot] {
+            let data: serde_json::Value = serde_saphyr::from_str(yaml).unwrap();
+            assert_eq!(data["id"], suite.label);
+        }
+        let cases: serde_json::Value = serde_saphyr::from_str(suite.cases).unwrap();
+        for kind in ["valid", "invalid"] {
+            assert!(!cases[kind].as_array().unwrap().is_empty());
+        }
+    }
 }

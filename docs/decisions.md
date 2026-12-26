@@ -146,3 +146,13 @@ explanations. Resolve thresholds and severities from the validated policy.
 Catalog discovery also works before init. Keep regression data in the
 binary so installed commands test the exact shipped rules without loading
 downstream ast-grep configuration. Updates require a reviewed rebuild.
+
+### D1 — Reviewed pack releases
+
+Give each embedded pack an independent release and exact dependencies in
+src/packs.rs. A new release ships with reviewed YAML, stable typed IDs,
+catalog guidance and snapshots in the binary. Changing detection requires
+a new pin. Assign a new ID if the rule meaning changes. This requires a
+rebuild but keeps repository data out of executable and plugin discovery.
+The original three-rule baseline digest remains stable for existing
+policies. Opt-in rules participate in the approval digest.

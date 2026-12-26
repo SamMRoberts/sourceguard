@@ -146,7 +146,7 @@ rule-tests and its snapshots. Reproduce tests/golden/patterns.json from
 tests/fixtures/patterns with
 `ast-grep scan -c ../../../sgconfig.yml --json=compact -j 1 hit.py hit.rs hit.ts`.
 The adapter uses the same embedded YAML, explicit private config and
-`--inspect entity`. Require all three rules, per-file language and application
+`--inspect entity`. Require all selected structural rules, per-file language and application
 counts or a verified zero-byte file, and matching totals. Convert byte offsets
 to one-based byte columns and check native character positions and match text.
 Conservatively reject `ast-grep-ignore` marker text, including literals.
@@ -154,11 +154,22 @@ Conservatively reject `ast-grep-ignore` marker text, including literals.
 ## Bundled regression command
 
 `sourceguard rules test` stages the embedded scan YAML, reviewed config,
-three fixture files and their committed snapshots in a private directory.
+four fixture files and their committed snapshots in a private directory.
 It runs `ast-grep test -c sgconfig.yml --color never` through the bounded
 runner. With 0.51.4, each suite prints a PASS record with five dots.
 A changed snapshot produced a FAIL record and a nonzero status. Require
-success, empty stderr, all three complete PASS records and the matching
+success, empty stderr, all four complete PASS records and the matching
 summary. Only trusted IDs are reported. Review the fixture count and
 output contract when adding cases or upgrading the pin. Continue running
 the direct command in the trusted checkout alongside this installed check.
+
+## Optional pytest pack
+
+AP-PYTEST-001 (warning, Python .py) matches `pytest.raises(Exception)`.
+An unrelated failure can satisfy a broad test assertion. Prefer the
+expected exception such as `pytest.raises(KeyError)` and test that other
+exceptions propagate. Deliberate broad assertions and a shadowed pytest
+name can match. Aliases and calls with additional arguments are outside
+this pattern. See rule-tests/pytest.yml for the five pinned cases.
+No test framework is imported or executed. The adapter checks the exact
+number of rules applied per file and counts applicable files once.

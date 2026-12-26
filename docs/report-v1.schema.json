@@ -397,7 +397,8 @@
         "PA001",
         "AP-RUST-001",
         "AP-PY-001",
-        "AP-TS-001"
+        "AP-TS-001",
+        "AP-PYTEST-001"
       ]
     },
     "ScopeReport": {

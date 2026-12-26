@@ -46,6 +46,9 @@ pub(crate) fn describe(
 
 fn details(policy: &Policy, id: RuleId, max: Option<u32>, mut out: impl Write) -> io::Result<()> {
     let explanation = catalog::explain(id);
+    if let Some(pack) = crate::packs::owner(id) {
+        writeln!(out, "Pack       {pack}")?;
+    }
     let languages = match id.language() {
         Some(language) => language_name(language).to_string(),
         None => policy

@@ -164,3 +164,29 @@ function context and can report additional new hits. JSON states are
 `new`, `worsened`, `unchanged`, `improved` or `not_evaluated`. Only
 unambiguous, complete full comparisons include `baseline_resolved`, the
 number of unconsumed entries. Missing or invalid approval exits 2.
+
+## Versioned rule packs
+
+The built-in names common, rust, python and typescript remain fixed aliases
+for their respective 1.0.0 releases. Each language requires common@1.0.0.
+Use exact pins for new packs. For example, a Python project can use
+
+```yaml
+version: 1
+languages: [python]
+rule_packs: [common@1.0.0, python@1.0.0, pytest@1.0.0]
+rules:
+  AP-PYTEST-001: {severity: error}
+```
+
+pytest@1.0.0 requires Python and python@1.0.0. It adds one warning by
+default. Rules outside the selected catalog, unknown versions, missing
+dependencies and overlapping IDs fail configuration. Pack order has no
+precedence. Reports preserve the configured names. Use `explain` to see
+the exact owning release. Update consumers with closed rule ID lists
+before opting into a new pack.
+
+To migrate, install a scanner with the reviewed release, replace the
+specific pin and any required dependencies, run `rules test`, inspect
+`rules list` and compare full reports. Any policy edit requires a new
+baseline review. No implicit upgrades or network lookups occur.

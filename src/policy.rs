@@ -74,6 +74,7 @@ fn structural(policy: &Policy, hit: &Hit) -> Option<Finding> {
     }
     let message = match hit.rule_id {
         RuleId::RustUnwrap => "Unchecked unwrap expression.",
+        RuleId::PytestRaises => "Broad pytest exception assertion.",
         RuleId::PythonPass => "Pass-only exception handler.",
         RuleId::TypescriptCatch => "Empty catch block.",
         _ => return None,
@@ -89,6 +90,10 @@ fn structural(policy: &Policy, hit: &Hit) -> Option<Finding> {
         metric: None,
         baseline_state: BaselineState::NotEvaluated,
         guidance: crate::catalog::guidance(hit.rule_id).into(),
-        acceptance: "Review intent and verify failure behavior with tests.".into(),
+        acceptance: if hit.rule_id == RuleId::PytestRaises {
+            "Verify the intended exception passes and unrelated exceptions fail.".into()
+        } else {
+            "Review intent and verify failure behavior with tests.".into()
+        },
     })
 }

@@ -1,0 +1,14 @@
+id: AP-PYTEST-001
+snapshots:
+  "def test_read():\n    with pytest.raises(Exception) as caught:\n        read()":
+    labels:
+    - source: pytest.raises(Exception)
+      style: primary
+      start: 26
+      end: 50
+  "with pytest.raises(Exception): f()":
+    labels:
+    - source: pytest.raises(Exception)
+      style: primary
+      start: 5
+      end: 29

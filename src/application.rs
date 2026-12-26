@@ -31,13 +31,14 @@ pub fn dispatch(
     snap: &Snapshot,
     category: Category,
 ) -> Result<Observations, DispatchError> {
-    Ok(dispatch_detailed(runner, tools, snap, category)?.0)
+    Ok(dispatch_detailed(runner, tools, snap, category, &ast_grep::Rules::standard())?.0)
 }
 fn dispatch_detailed(
     runner: &dyn Runner,
     tools: &Tools,
     snap: &Snapshot,
     category: Category,
+    rules: &ast_grep::Rules,
 ) -> Result<(Observations, Vec<String>), DispatchError> {
     let mut signatures = Vec::new();
     let mut result = Observations {
@@ -56,7 +57,7 @@ fn dispatch_detailed(
             }
         }
         if category != Category::Complexity {
-            let hits = ast_grep::analyze(runner, tools, snap.dir(), names)
+            let hits = ast_grep::analyze_with(runner, tools, snap.dir(), names, rules)
                 .map_err(DispatchError::AstGrep)?;
             result.hits.extend(hits);
         }
@@ -160,16 +161,17 @@ fn run_scan(
         .baseline_file
         .as_ref()
         .map(|name| request.config.with_file_name(name));
+    let rules = ast_grep::Rules::selected(policy.rules.keys().copied());
     let plan = BaselinePlan::resolve(
         matches!(intent, Intent::Create),
         full,
         approval,
-        &policy.digest,
+        &policy,
         &tools.versions,
     )?;
     let snap = scope::capture_scoped(runner, request.root, request.paths, &policy, scope)
         .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
-    let outcome = dispatch_detailed(runner, &tools, &snap, request.category);
+    let outcome = dispatch_detailed(runner, &tools, &snap, request.category, &rules);
     let mut evaluation = Evaluation::new(kind, profile.fail_on);
     let output = plan.evaluate(&mut evaluation, outcome, &snap, &policy)?;
     if let Intent::Unicode(ranges) = intent {
@@ -208,13 +210,13 @@ impl BaselinePlan {
         creating: bool,
         full: bool,
         file: Option<PathBuf>,
-        digest: &str,
+        policy: &Policy,
         versions: &Versions,
     ) -> Result<Self, Failure> {
         if !creating && file.is_none() {
             return Ok(Self::Off);
         }
-        let provenance = baseline::Provenance::new(digest, versions).map_err(baseline_failure)?;
+        let provenance = baseline::Provenance::new(policy, versions).map_err(baseline_failure)?;
         match (creating, file) {
             (true, None) if full => Ok(Self::Create(provenance)),
             (false, Some(name)) => Ok(Self::Enforce {
@@ -376,8 +378,12 @@ fn tool_failure(e: ToolError) -> Failure {
 fn applicable(policy: &Policy, c: &Coverage) -> (usize, usize) {
     let mut metrics = 0;
     let mut patterns = 0;
+    let mut counted = std::collections::BTreeSet::new();
     for (id, rule) in &policy.rules {
         if rule.severity == Severity::Off {
+            continue;
+        }
+        if !counted.insert(id.language()) {
             continue;
         }
         match id.language() {

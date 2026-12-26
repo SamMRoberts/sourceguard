@@ -33,12 +33,14 @@ pub enum RuleId {
     PythonPass,
     #[serde(rename = "AP-TS-001")]
     TypescriptCatch,
+    #[serde(rename = "AP-PYTEST-001")]
+    PytestRaises,
 }
 impl RuleId {
     pub fn language(self) -> Option<Language> {
         match self {
             Self::RustUnwrap => Some(Language::Rust),
-            Self::PythonPass => Some(Language::Python),
+            Self::PythonPass | Self::PytestRaises => Some(Language::Python),
             Self::TypescriptCatch => Some(Language::Typescript),
             Self::Cc001 | Self::Fn001 | Self::Pa001 => None,
         }

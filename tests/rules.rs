@@ -110,7 +110,7 @@ fn installed_cli_runs_pinned_suites_ignoring_foreign_ast_grep_configuration() ->
     fs::write(d.join("sgconfig.yml"), "invalid: [")?;
     let mut cmd = cli(d, &["rules", "test"]);
     let result = success(cmd.output()?);
-    for id in ["AP-RUST-001", "AP-PY-001", "AP-TS-001"] {
+    for id in ["AP-RUST-001", "AP-PY-001", "AP-TS-001", "AP-PYTEST-001"] {
         assert!(result.contains(&format!("PASS {id}")), "{result}");
     }
     assert_eq!(fs::read_dir(d)?.count(), 1);

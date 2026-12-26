@@ -94,29 +94,6 @@ pub struct Policy {
 fn unique<T: Ord>(items: &[T]) -> bool {
     items.iter().collect::<BTreeSet<_>>().len() == items.len()
 }
-fn validate_packs(languages: &[Language], packs: &[String]) -> Result<(), ConfigError> {
-    if languages.is_empty() || !unique(languages) {
-        return Err(Invalid("expected distinct languages"));
-    }
-    let names = ["common", "rust", "python", "typescript"];
-    if !unique(packs)
-        || !packs.contains(&"common".into())
-        || packs.iter().any(|p| !names.contains(&p.as_str()))
-    {
-        return Err(Invalid("expected common and known distinct packs"));
-    }
-    for language in languages {
-        let required = match language {
-            Language::Rust => "rust",
-            Language::Python => "python",
-            Language::Typescript => "typescript",
-        };
-        if !packs.iter().any(|p| p == required) {
-            return Err(Invalid("missing language pack"));
-        }
-    }
-    Ok(())
-}
 fn validate_rules(rules: &BTreeMap<RuleId, Rule>) -> Result<(), ConfigError> {
     for (&id, rule) in rules {
         match (id.language(), rule.max) {
@@ -191,19 +168,41 @@ fn validate_header(doc: &Document) -> Result<(), ConfigError> {
     }
     Ok(())
 }
-fn resolve(doc: Document, text: &str) -> Result<Policy, ConfigError> {
-    let defaults = decode(DEFAULT)?;
-    let languages = doc.languages.or(defaults.languages).unwrap_or_default();
-    let rule_packs = doc.rule_packs.or(defaults.rule_packs).unwrap_or_default();
-    validate_packs(&languages, &rule_packs)?;
-    let mut rules = defaults.rules.unwrap_or_default();
-    rules.retain(|id, _| id.language().is_none_or(|l| languages.contains(&l)));
-    for (id, rule) in doc.rules.unwrap_or_default() {
+fn resolve_rules(
+    languages: &[Language],
+    rule_packs: &[String],
+    mut rules: BTreeMap<RuleId, Rule>,
+    overrides: BTreeMap<RuleId, Rule>,
+) -> Result<BTreeMap<RuleId, Rule>, ConfigError> {
+    if languages.is_empty() || !unique(languages) {
+        return Err(Invalid("expected distinct languages"));
+    }
+    let ids = crate::packs::select(rule_packs, languages)?;
+    rules.retain(|id, _| ids.contains(id));
+    for id in ids {
+        rules.entry(id).or_insert(Rule {
+            max: None,
+            severity: Severity::Warning,
+        });
+    }
+    for (id, rule) in overrides {
         if rules.insert(id, rule).is_none() {
             return Err(Invalid("rule outside selected languages"));
         }
     }
     validate_rules(&rules)?;
+    Ok(rules)
+}
+fn resolve(doc: Document, text: &str) -> Result<Policy, ConfigError> {
+    let defaults = decode(DEFAULT)?;
+    let languages = doc.languages.or(defaults.languages).unwrap_or_default();
+    let rule_packs = doc.rule_packs.or(defaults.rule_packs).unwrap_or_default();
+    let rules = resolve_rules(
+        &languages,
+        &rule_packs,
+        defaults.rules.unwrap_or_default(),
+        doc.rules.unwrap_or_default(),
+    )?;
     let mut profiles = defaults.profiles.unwrap_or_default();
     profiles.extend(doc.profiles.unwrap_or_default());
     validate_profiles(&profiles)?;

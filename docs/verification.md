@@ -140,3 +140,15 @@ The Linux release test suite and the three rule snapshot suites also passed.
   the original policy digest. The automated replay also verifies incomplete
   input exits 3 in both views. The C1 renderer fix passed the subsequent
   [hosted full gate](https://github.com/SamMRoberts/sourceguard/actions/runs/51971111597).
+
+## Phase 4
+
+- D1. Before changes, all 73 existing tests passed with both tools and
+  both self-scan profiles. New pack tests failed on the missing release
+  and rule, and ast-grep reported the missing pytest configuration.
+  The tests now cover exact pins, dependency and ID conflicts, metadata,
+  opt-in gating, coverage counts and repeatability. Initial self-scans
+  caught three functions at CCN 11. Separating identity, membership and
+  override validation restored the original gate. Formatting, Clippy,
+  locked tests, 20 real rule cases, JSON and SARIF schema validation and
+  repeated local and CI profile scans passed.

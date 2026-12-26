@@ -6,6 +6,7 @@ pub(crate) fn intent(id: RuleId) -> &'static str {
         RuleId::Fn001 => "Keep functions short enough to review.",
         RuleId::Pa001 => "Keep function inputs easy to distinguish.",
         RuleId::RustUnwrap => "Avoid unexpected panics from unchecked unwrap calls.",
+        RuleId::PytestRaises => "Avoid tests passing on unrelated exceptions.",
         RuleId::PythonPass => "Avoid losing failures in pass-only exception handlers.",
         RuleId::TypescriptCatch => "Avoid silently discarding errors in empty catch blocks.",
     }
@@ -19,6 +20,7 @@ pub(crate) fn guidance(id: RuleId) -> &'static str {
         RuleId::RustUnwrap => {
             "Review failure assumptions and handle missing values where appropriate."
         }
+        RuleId::PytestRaises => "Assert the specific exception the operation should raise.",
         RuleId::PythonPass => {
             "Check the intended exception types and handle or propagate failures."
         }
@@ -53,6 +55,11 @@ pub(crate) fn explain(id: RuleId) -> Explanation {
             detection: "A zero-argument .unwrap() method call.",
             example: "value.unwrap() matches. value.unwrap_or(0) does not.",
             limitations: "No type resolution or macro expansion. Test assertions can match.",
+        },
+        RuleId::PytestRaises => Explanation {
+            detection: "A pytest.raises(Exception) call with one positional argument.",
+            example: "pytest.raises(Exception) matches. pytest.raises(KeyError) does not.",
+            limitations: "An intentional broad assertion or shadowed pytest can match. Aliases and extra arguments are missed.",
         },
         RuleId::PythonPass => Explanation {
             detection: "An except block containing only pass statements and optional comments.",
