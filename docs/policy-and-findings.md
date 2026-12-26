@@ -43,8 +43,8 @@ Rules and profiles replace whole entries by name. Both tools and common plus
 each selected language pack are required. Profiles select repository, changed or staged scope.
 The ci profile requires repository scope. Explicit scan selectors override
 profile scope. A base reference must be given explicitly on the CLI. The
-baseline defaults to off until Phase 2 introduces baselines. After an approved
-baseline exists, CI may set baseline: enforce. Required tools are enabled by
+baseline defaults to off. Enforcing profiles specify baseline: enforce and
+baseline_file in the reviewed policy. Required tools are enabled by
 default; a category filter or explicit profile may narrow coverage, but the
 required CI check must run both.
 
@@ -92,7 +92,7 @@ then reads `not_applicable`. Submitted files without function rows are
 not proof of Lizard coverage. A failed dispatch discards partial findings
 and marks selected engines incomplete with unknown submission counts.
 Early failures can omit unavailable provenance. Errors use stable codes
-with separate messages. All findings use `baseline_state: not_evaluated`.
+with separate messages. With baseline off, findings use `baseline_state: not_evaluated`.
 
 Paths are normalized repo-relative UTF-8, with slash separators. If paths cannot
 be represented faithfully, report an explicit input error rather than alias
@@ -136,3 +136,31 @@ overloads, repeated matches, file moves, and line shifts.
 
 Important: baseline approval plus policy/rules/toolchain review in protected CI
 is necessary to prevent pull requests from simply relaxing the quality gate.
+
+### Approval workflow
+
+Define both profiles up front as in the [README](../README.md). Use
+`baseline create --profile local --output approved.json` with a repository
+profile whose baseline is off. Only findings below that profile's failure
+level can be recorded. Existing destinations are rejected. Separately review
+and protect the file, policy and workflow together. Approval is a repository
+review decision. The internal SHA-256 checksum detects accidental changes
+and provides no authentication against an editor who can recompute it.
+
+An enforcing profile must name a sibling JSON file via `baseline_file`.
+Symlinks, paths with directories and files over 16 MiB are rejected. The
+versioned file records full passing scope, policy digest, tool versions
+and digest, embedded rules digest, and individual entries with path, rule,
+severity, actual value and fingerprint. Any policy edit, including whitespace
+or profile changes, requires reapproval. Use a new output path and review
+the proposed replacement separately. No scan refreshes this file.
+
+Fingerprints hash path, rule and Lizard symbol and long signature when
+available. Structural hits include matched snapshot text normalized to LF.
+A different signature or file path counts as new. Repeated equivalent
+matches consume entries individually. Multiple possible owners or duplicate
+signatures are ambiguous and count as new. A structural-only scan lacks
+function context and can report additional new hits. JSON states are
+`new`, `worsened`, `unchanged`, `improved` or `not_evaluated`. Only
+unambiguous, complete full comparisons include `baseline_resolved`, the
+number of unconsumed entries. Missing or invalid approval exits 2.

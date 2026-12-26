@@ -148,6 +148,11 @@ impl Snapshot {
             .map(|e| e.path.clone())
             .ok_or(Error::Path)
     }
+    pub(crate) fn sources(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.files
+            .values()
+            .map(|e| (e.path.as_str(), e.text.as_str()))
+    }
     pub(crate) fn verify(&self) -> Result<(), Error> {
         for (name, entry) in &self.files {
             if fs::read(self.dir.path().join(name))? != entry.text.as_bytes() {

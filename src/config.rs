@@ -42,16 +42,18 @@ pub enum Scope {
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Baseline {
+pub enum Baseline {
     Off,
+    Enforce,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Profile {
     pub scope: Scope,
     pub fail_on: Severity,
-    #[serde(rename = "baseline")]
-    _baseline: Baseline,
+    pub baseline: Baseline,
+    #[serde(default, deserialize_with = "present")]
+    pub baseline_file: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -125,6 +127,19 @@ fn validate_rules(rules: &BTreeMap<RuleId, Rule>) -> Result<(), ConfigError> {
     }
     Ok(())
 }
+fn validate_baseline(profile: &Profile) -> Result<(), ConfigError> {
+    match (&profile.baseline, profile.baseline_file.as_deref()) {
+        (Baseline::Off, None) => Ok(()),
+        (Baseline::Enforce, Some(name))
+            if name.ends_with(".json") && Path::new(name).file_name() == Some(name.as_ref()) =>
+        {
+            Ok(())
+        }
+        _ => Err(Invalid(
+            "enforce requires an adjacent .json baseline file, off forbids it",
+        )),
+    }
+}
 fn validate_profiles(profiles: &BTreeMap<String, Profile>) -> Result<(), ConfigError> {
     for (name, profile) in profiles {
         if name.is_empty()
@@ -134,6 +149,7 @@ fn validate_profiles(profiles: &BTreeMap<String, Profile>) -> Result<(), ConfigE
         {
             return Err(Invalid("invalid profile name"));
         }
+        validate_baseline(profile)?;
         if name == "ci" && !matches!(profile.scope, Scope::Repository) {
             return Err(Invalid("ci requires repository scope"));
         }

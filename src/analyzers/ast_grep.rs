@@ -3,7 +3,7 @@ use crate::domain::{Range, RuleId, Severity};
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path};
 
-const RULES: &str = concat!(
+pub(crate) const RULES: &str = concat!(
     include_str!("../../rules/rust/unwrap.yml"),
     "---\n",
     include_str!("../../rules/python/pass.yml"),

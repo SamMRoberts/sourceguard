@@ -15,15 +15,22 @@ pub fn evaluate(
     }
     findings.extend(hits.iter().filter_map(|hit| structural(policy, hit)));
     findings.sort();
-    let failed = findings.iter().any(|f| f.severity >= fail_on);
-    (
-        if failed {
-            Status::PolicyFailed
-        } else {
-            Status::Passed
-        },
-        findings,
-    )
+    (gate(&findings, fail_on), findings)
+}
+
+pub(crate) fn gate(findings: &[Finding], fail_on: Severity) -> Status {
+    let failed = findings.iter().any(|f| {
+        f.severity >= fail_on
+            && !matches!(
+                f.baseline_state,
+                BaselineState::Improved | BaselineState::Unchanged
+            )
+    });
+    if failed {
+        Status::PolicyFailed
+    } else {
+        Status::Passed
+    }
 }
 
 fn metrics(policy: &Policy, f: &Function, findings: &mut Vec<Finding>) {

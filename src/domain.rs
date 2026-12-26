@@ -138,6 +138,10 @@ pub struct Coverage {
 #[serde(rename_all = "snake_case")]
 pub enum BaselineState {
     NotEvaluated,
+    New,
+    Worsened,
+    Unchanged,
+    Improved,
 }
 
 #[derive(schemars::JsonSchema, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,6 +156,7 @@ pub enum Status {
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode {
     Configuration,
+    Baseline,
     Toolchain,
     Scope,
     Analyzer,
@@ -216,6 +221,8 @@ pub struct ScanResult {
     pub disabled: Vec<RuleId>,
     pub analyzers: Vec<EngineReport>,
     pub coverage: Option<Coverage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub baseline_resolved: Option<usize>,
     pub findings: Vec<Finding>,
     pub errors: Vec<Diagnostic>,
 }
@@ -240,6 +247,7 @@ impl ScanResult {
             disabled: vec![],
             analyzers: vec![],
             coverage: None,
+            baseline_resolved: None,
             findings: vec![],
             errors: vec![Diagnostic { code, message }],
         }

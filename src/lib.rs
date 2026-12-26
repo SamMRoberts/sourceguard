@@ -1,5 +1,6 @@
 pub mod analyzers;
 pub mod application;
+mod baseline;
 pub mod cli;
 pub mod config;
 pub mod domain;

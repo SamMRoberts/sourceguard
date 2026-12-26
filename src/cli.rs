@@ -35,6 +35,19 @@ enum Command {
     Scan(Scan),
     /// Enforce a profile with both engines (defaults to ci).
     Check(Options),
+    /// Prepare an approval for a complete repository scan.
+    #[command(subcommand)]
+    Baseline(Baseline),
+}
+#[derive(Subcommand)]
+enum Baseline {
+    /// Record a passing full scan in a new file for review.
+    Create {
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value = "local")]
+        profile: String,
+    },
 }
 #[derive(Args)]
 #[command(group(clap::ArgGroup::new("scope").args(["paths","changed","staged","base"])))]
@@ -86,6 +99,9 @@ impl Cli {
             eprintln!("signal setup: {e}");
             return ExitCode::from(3);
         }
+        self.execute(&runner)
+    }
+    fn execute(self, runner: &Process) -> ExitCode {
         let root = match resolve(self.root) {
             Ok(path) => path,
             Err(e) => {
@@ -103,7 +119,7 @@ impl Cli {
         };
         let path = self.config.unwrap_or_else(|| root.join("sourceguard.yml"));
         match self.command {
-            Command::Scan(scan) => scan.execute(&runner, &root, &path),
+            Command::Scan(scan) => scan.execute(runner, &root, &path),
             Command::Check(options) => {
                 let request = Request {
                     root: &root,
@@ -112,10 +128,20 @@ impl Cli {
                     profile: options.profile.as_deref().unwrap_or("ci"),
                     category: Category::All,
                 };
-                options.evaluate(&runner, &request, None)
+                options.evaluate(runner, &request, None)
+            }
+            Command::Baseline(Baseline::Create { output, profile }) => {
+                let request = Request {
+                    root: &root,
+                    config: &path,
+                    paths: &[],
+                    profile: &profile,
+                    category: Category::All,
+                };
+                create(runner, &request, &output)
             }
             Command::Init => simple(config::init(&path).map_err(|e| e.to_string())),
-            Command::Doctor => simple(doctor(&runner, &path)),
+            Command::Doctor => simple(doctor(runner, &path)),
         }
     }
 }
@@ -218,10 +244,41 @@ fn exit(result: &ScanResult) -> ExitCode {
         Status::Passed => 0,
         Status::PolicyFailed => 1,
         Status::Incomplete => match result.errors.first().map(|e| e.code) {
-            Some(ErrorCode::Configuration | ErrorCode::Toolchain) => 2,
+            Some(ErrorCode::Configuration | ErrorCode::Toolchain | ErrorCode::Baseline) => 2,
             Some(ErrorCode::Interrupted) => 130,
             _ => 3,
         },
     };
     ExitCode::from(code)
+}
+
+fn create(runner: &Process, request: &Request<'_>, output: &Path) -> ExitCode {
+    let (report, bytes) = application::prepare_baseline(runner, request);
+    if runner.interrupted() {
+        return ExitCode::from(130);
+    }
+    if let Some(bytes) = bytes
+        && let Err(error) = publish(output, &bytes)
+    {
+        eprintln!("cannot create baseline: {error}");
+        return ExitCode::from(3);
+    }
+    Options {
+        profile: None,
+        format: Format::Terminal,
+        output: None,
+    }
+    .finish(report)
+}
+
+fn publish(output: &Path, bytes: &[u8]) -> io::Result<()> {
+    let parent = output
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut temp = tempfile::NamedTempFile::new_in(parent)?;
+    temp.write_all(bytes)?;
+    temp.flush()?;
+    temp.persist_noclobber(output)?;
+    Ok(())
 }

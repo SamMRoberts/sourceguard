@@ -65,3 +65,20 @@ fn required_ci_profile_cannot_narrow_scope() {
             .is_err()
     );
 }
+
+#[test]
+fn approvals_are_siblings_of_the_policy() {
+    for file in [
+        "../file.json",
+        "/tmp/file.json",
+        "file.txt",
+        "sub/file.json",
+        "./file.json",
+    ] {
+        let cfg = format!(
+            "version: 1\nprofiles:\n  ci: {{scope: repository, baseline: enforce, baseline_file: '{file}', fail_on: warning}}"
+        );
+        assert!(parse(&cfg).is_err());
+    }
+    assert!(parse("version: 1\nprofiles:\n  local: {scope: repository, baseline: off, baseline_file: x.json, fail_on: warning}").is_err());
+}

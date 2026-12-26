@@ -68,3 +68,20 @@ Run `sourceguard check` for the full CI gate. It evaluates both analyzers
 with the same engine and exit codes as `sourceguard scan --profile ci`.
 Use `--format github` for workflow annotations. Use `scan` for explicit
 paths, categories and Git selectors. See [CI details](docs/cli-and-ci.md).
+
+## Reviewed debt
+
+To try baseline enforcement, define the CI profile below in the policy
+before creating an approval. Keep the built-in local profile for creation.
+
+```yaml
+version: 1
+profiles:
+  ci: {scope: repository, fail_on: warning, baseline: enforce, baseline_file: approved.json}
+```
+
+Run `sourceguard baseline create --output approved.json` beside the policy.
+Only a full passing scan can create a file. Review the warnings and file
+before committing an approval. Run `sourceguard check` to gate new and
+worsening findings. See [baseline rules](docs/policy-and-findings.md)
+for compatibility and review requirements. The repository defaults remain off.

@@ -9,6 +9,14 @@
         "$ref": "#/$defs/EngineReport"
       }
     },
+    "baseline_resolved": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint",
+      "minimum": 0
+    },
     "coverage": {
       "anyOf": [
         {
@@ -105,7 +113,11 @@
     "BaselineState": {
       "type": "string",
       "enum": [
-        "not_evaluated"
+        "not_evaluated",
+        "new",
+        "worsened",
+        "unchanged",
+        "improved"
       ]
     },
     "Category": {
@@ -243,6 +255,7 @@
       "type": "string",
       "enum": [
         "configuration",
+        "baseline",
         "toolchain",
         "scope",
         "analyzer",

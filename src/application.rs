@@ -5,6 +5,7 @@ use crate::{
         lizard::{self, Function},
         process::Runner,
     },
+    baseline,
     scope::{ScopeError, Snapshot},
 };
 use thiserror::Error;
@@ -30,6 +31,15 @@ pub fn dispatch(
     snap: &Snapshot,
     category: Category,
 ) -> Result<Observations, DispatchError> {
+    Ok(dispatch_detailed(runner, tools, snap, category)?.0)
+}
+fn dispatch_detailed(
+    runner: &dyn Runner,
+    tools: &Tools,
+    snap: &Snapshot,
+    category: Category,
+) -> Result<(Observations, Vec<String>), DispatchError> {
+    let mut signatures = Vec::new();
     let mut result = Observations {
         category,
         functions: Vec::new(),
@@ -38,9 +48,12 @@ pub fn dispatch(
     snap.verify()?;
     for names in snap.names().chunks(256) {
         if category != Category::Antipatterns {
-            let functions =
-                lizard::analyze(runner, tools, snap.dir(), names).map_err(DispatchError::Lizard)?;
-            result.functions.extend(functions);
+            let functions = lizard::detailed(runner, tools, snap.dir(), names)
+                .map_err(DispatchError::Lizard)?;
+            for (row, signature) in functions {
+                result.functions.push(row);
+                signatures.push(signature);
+            }
         }
         if category != Category::Complexity {
             let hits = ast_grep::analyze(runner, tools, snap.dir(), names)
@@ -50,7 +63,7 @@ pub fn dispatch(
     }
     snap.verify()?;
     remap(snap, &mut result)?;
-    Ok(result)
+    Ok((result, signatures))
 }
 fn remap(snap: &Snapshot, result: &mut Observations) -> Result<(), ScopeError> {
     for row in &mut result.functions {
@@ -89,64 +102,155 @@ pub fn scan_scoped(
     request: &Request<'_>,
     scope: Option<scope::GitScope<'_>>,
 ) -> ScanResult {
-    match run_scan(runner, request, scope) {
-        Ok(result) => result,
-        Err((code, message)) => ScanResult::incomplete(code, message),
-    }
+    execute(runner, request, scope, false).0
+}
+pub(crate) fn prepare_baseline(
+    runner: &dyn Runner,
+    request: &Request<'_>,
+) -> (ScanResult, Option<Vec<u8>>) {
+    execute(runner, request, None, true)
 }
 type Failure = (ErrorCode, String);
+type Outcome = (ScanResult, Option<Vec<u8>>);
+fn execute(
+    runner: &dyn Runner,
+    request: &Request<'_>,
+    scope: Option<scope::GitScope<'_>>,
+    creating: bool,
+) -> Outcome {
+    match run_scan(runner, request, scope, creating) {
+        Ok(result) => result,
+        Err((code, message)) => (ScanResult::incomplete(code, message), None),
+    }
+}
 
 fn run_scan(
     runner: &dyn Runner,
     request: &Request<'_>,
     scope: Option<scope::GitScope<'_>>,
-) -> Result<ScanResult, Failure> {
+    creating: bool,
+) -> Result<Outcome, Failure> {
     let policy =
         config::load(request.config).map_err(|e| (ErrorCode::Configuration, e.to_string()))?;
     let profile = policy
         .profiles
         .get(request.profile)
         .ok_or((ErrorCode::Configuration, "unknown profile".into()))?;
-    let scope = scope.or(match (&profile.scope, request.paths.is_empty()) {
-        (config::Scope::Changed, true) => Some(scope::GitScope::Changed),
-        (config::Scope::Staged, true) => Some(scope::GitScope::Staged),
-        _ => None,
-    });
+    let scope = effective_scope(request, profile, scope);
     let tools = Tools::discover(runner).map_err(tool_failure)?;
+    let kind = kind(request, scope);
+    let full = matches!(kind, Kind::Repository) && request.category == Category::All;
+    let approval = profile
+        .baseline_file
+        .as_ref()
+        .map(|name| request.config.with_file_name(name));
+    let plan = BaselinePlan::resolve(creating, full, approval, &policy.digest, &tools.versions)?;
     let snap = scope::capture_scoped(runner, request.root, request.paths, &policy, scope)
         .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
-    let outcome = dispatch(runner, &tools, &snap, request.category);
-    let (status, findings, errors) = match outcome {
-        Ok(observations) => {
-            let (status, findings) = policy::evaluate(
+    let outcome = dispatch_detailed(runner, &tools, &snap, request.category);
+    let mut evaluation = Evaluation::new(kind);
+    let output = match outcome {
+        Ok((observations, signatures)) => {
+            (evaluation.status, evaluation.findings) = policy::evaluate(
                 &policy,
                 profile.fail_on,
                 &observations.functions,
                 &observations.hits,
             );
-            (status, findings, vec![])
+            plan.apply(
+                &mut evaluation,
+                &snap,
+                (&observations.functions, &signatures),
+                profile.fail_on,
+            )
+            .map_err(baseline_failure)?
         }
-        Err(error) => (
-            Status::Incomplete,
-            vec![],
-            vec![Diagnostic {
+        Err(error) => {
+            evaluation.errors.push(Diagnostic {
                 code: ErrorCode::Analyzer,
                 message: error.to_string(),
-            }],
-        ),
+            });
+            None
+        }
     };
-    Ok(assemble(
-        request,
-        policy,
-        &tools.versions,
-        snap.coverage,
-        Evaluation {
-            kind: kind(request, scope),
-            status,
-            findings,
-            errors,
-        },
+    Ok((
+        assemble(request, policy, &tools.versions, snap.coverage, evaluation),
+        output,
     ))
+}
+
+fn effective_scope<'a>(
+    request: &Request<'_>,
+    profile: &config::Profile,
+    explicit: Option<scope::GitScope<'a>>,
+) -> Option<scope::GitScope<'a>> {
+    explicit.or(match (&profile.scope, request.paths.is_empty()) {
+        (config::Scope::Changed, true) => Some(scope::GitScope::Changed),
+        (config::Scope::Staged, true) => Some(scope::GitScope::Staged),
+        _ => None,
+    })
+}
+
+enum BaselinePlan {
+    Off,
+    Create(baseline::Provenance),
+    Enforce {
+        previous: Vec<baseline::Entry>,
+        full: bool,
+    },
+}
+impl BaselinePlan {
+    fn resolve(
+        creating: bool,
+        full: bool,
+        file: Option<PathBuf>,
+        digest: &str,
+        versions: &Versions,
+    ) -> Result<Self, Failure> {
+        if !creating && file.is_none() {
+            return Ok(Self::Off);
+        }
+        let provenance = baseline::Provenance::new(digest, versions).map_err(baseline_failure)?;
+        match (creating, file) {
+            (true, None) if full => Ok(Self::Create(provenance)),
+            (false, Some(name)) => Ok(Self::Enforce {
+                previous: provenance.load(&name).map_err(baseline_failure)?,
+                full,
+            }),
+            _ => Err((
+                ErrorCode::Configuration,
+                "creation requires a full profile with baseline off".into(),
+            )),
+        }
+    }
+
+    fn apply(
+        self,
+        result: &mut Evaluation,
+        snap: &Snapshot,
+        (functions, signatures): (&[Function], &[String]),
+        fail_on: Severity,
+    ) -> Result<Option<Vec<u8>>, baseline::Error> {
+        let entries = || baseline::entries(snap.sources(), functions, signatures, &result.findings);
+        match self {
+            Self::Create(provenance) if result.status == Status::Passed => {
+                Ok(Some(provenance.encode(entries()?)?))
+            }
+            Self::Enforce { previous, full } => {
+                let current = entries()?;
+                let resolved = baseline::compare(&mut result.findings, current, previous);
+                if full {
+                    result.resolved = resolved;
+                }
+                result.status = policy::gate(&result.findings, fail_on);
+                Ok(None)
+            }
+            _ => Ok(None),
+        }
+    }
+}
+fn baseline_failure(error: baseline::Error) -> Failure {
+    (ErrorCode::Baseline, error.to_string())
 }
 
 fn kind(request: &Request<'_>, scope: Option<scope::GitScope<'_>>) -> Kind {
@@ -158,7 +262,19 @@ fn kind(request: &Request<'_>, scope: Option<scope::GitScope<'_>>) -> Kind {
         None => Kind::Explicit,
     }
 }
+impl Evaluation {
+    fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            status: Status::Incomplete,
+            findings: vec![],
+            errors: vec![],
+            resolved: None,
+        }
+    }
+}
 struct Evaluation {
+    resolved: Option<usize>,
     kind: Kind,
     status: Status,
     findings: Vec<crate::domain::Finding>,
@@ -172,6 +288,7 @@ fn assemble(
     evaluation: Evaluation,
 ) -> ScanResult {
     let Evaluation {
+        resolved,
         kind,
         status,
         findings,
@@ -210,6 +327,7 @@ fn assemble(
         disabled,
         analyzers,
         coverage: Some(coverage),
+        baseline_resolved: resolved,
         findings,
         errors,
     }

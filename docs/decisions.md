@@ -110,3 +110,11 @@ Keep profile scope resolution in the application. The CLI provides a
 restricted check command so a caller cannot accidentally apply a category
 or file selector to the required gate. Keep annotation severity separate
 from the policy decision. Omit byte columns from GitHub annotations.
+
+### B3 — Explicit reviewed approvals
+
+Keep the effective policy bytes identical across the creating and enforcing
+profiles. Use an approval adjacent to the trusted configuration, with an
+exclusive write for creation and bounded read for enforcement. Preserve
+metric signature evidence internally. Compare identities in a pure module
+before applying the same severity gate. Ambiguity earns no exemption.

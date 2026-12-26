@@ -1,6 +1,6 @@
 # CLI, Git scopes and CI/CD integration
 
-Status: Phase 1, Git scopes, check and GitHub output implemented. Later phases below remain planned.
+Status: Phase 1, Git scopes, check, baselines and GitHub output implemented. Later phases below remain planned.
 
 ## CLI surface
 

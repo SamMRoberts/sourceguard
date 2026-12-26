@@ -83,3 +83,10 @@ The Linux release test suite and the three rule snapshot suites also passed.
   All 47 Rust tests, fmt, Clippy, rule tests and both self-scans passed.
   The Ubuntu quality workflow runs the pinned check tests before scanning
   candidate data. Its evaluation step directly returns the CLI exit status.
+
+- B3. Six integration tests first failed on unavailable creation and
+  enforcement. A further test caught missing comparison labels in human
+  output. Real tools cover shifted functions, overloads, ambiguous names,
+  repeated structural matches, changed signatures, file moves, full versus
+  partial resolution, corrupt or missing approvals, and exclusive creation.
+  The severity test exercises worsening even when a metric improves.

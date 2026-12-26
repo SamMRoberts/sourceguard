@@ -9,6 +9,18 @@ pub fn analyze(
     cwd: &Path,
     names: &[&str],
 ) -> Result<Vec<Function>, Error> {
+    Ok(detailed(runner, tools, cwd, names)?
+        .into_iter()
+        .map(|(row, _)| row)
+        .collect())
+}
+
+pub(crate) fn detailed(
+    runner: &dyn Runner,
+    tools: &Tools,
+    cwd: &Path,
+    names: &[&str],
+) -> Result<Vec<(Function, String)>, Error> {
     if names.is_empty() {
         return Ok(Vec::new());
     }
@@ -20,10 +32,16 @@ pub fn analyze(
     let mut args = vec!["-I", "-B", "-m", "lizard", "--csv", "--no-gitignore"];
     args.extend_from_slice(names);
     let data = checked(runner.run(&tools.python, &args, cwd)?)?;
-    decode(&data, cwd, names)
+    records(&data, cwd, names)
 }
 
 pub fn decode(data: &[u8], cwd: &Path, names: &[&str]) -> Result<Vec<Function>, Error> {
+    Ok(records(data, cwd, names)?
+        .into_iter()
+        .map(|(row, _)| row)
+        .collect())
+}
+fn records(data: &[u8], cwd: &Path, names: &[&str]) -> Result<Vec<(Function, String)>, Error> {
     if !data.is_empty() && !data.ends_with(b"\n") {
         return Err(Error::Invalid);
     }
@@ -49,12 +67,15 @@ struct CsvRow {
     _location: String,
     file: String,
     symbol: String,
-    _long: String,
+    signature: String,
     start_line: u32,
     end_line: u32,
 }
 
-fn parse(row: csv::StringRecord, lines: &BTreeMap<&str, usize>) -> Result<Function, Error> {
+fn parse(
+    row: csv::StringRecord,
+    lines: &BTreeMap<&str, usize>,
+) -> Result<(Function, String), Error> {
     if row.len() != 11 {
         return Err(Error::Invalid);
     }
@@ -64,6 +85,7 @@ fn parse(row: csv::StringRecord, lines: &BTreeMap<&str, usize>) -> Result<Functi
         parameters,
         file,
         symbol,
+        signature,
         start_line,
         end_line,
         ..
@@ -75,17 +97,20 @@ fn parse(row: csv::StringRecord, lines: &BTreeMap<&str, usize>) -> Result<Functi
     if symbol.is_empty() || ccn == 0 || nloc == 0 {
         return Err(Error::Invalid);
     }
-    Ok(Function {
-        file,
-        symbol,
-        range: Range {
-            start_line,
-            end_line,
-            start_column: None,
-            end_column: None,
+    Ok((
+        Function {
+            file,
+            symbol,
+            range: Range {
+                start_line,
+                end_line,
+                start_column: None,
+                end_column: None,
+            },
+            nloc,
+            ccn,
+            parameters,
         },
-        nloc,
-        ccn,
-        parameters,
-    })
+        signature,
+    ))
 }
