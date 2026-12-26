@@ -54,6 +54,20 @@ alongside the Rust checks. Git scopes are documented below.
 by rule and keeps locations in scan order. Treat paths and symbols as data.
 Require a successful full check before accepting a change.
 
+## Rule reference and tests
+
+```sh
+sourceguard rules list
+sourceguard explain CC001
+sourceguard explain AP-RUST-001
+sourceguard rules test
+```
+
+List and explain show effective settings, with built-in defaults available
+outside a project. The test command runs the bundled ast-grep cases and
+snapshots anywhere the pinned tools are installed. See
+[rule commands](docs/cli-and-ci.md#rule-commands).
+
 ## Git scopes
 
 ```sh

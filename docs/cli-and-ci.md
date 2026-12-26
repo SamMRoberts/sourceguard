@@ -1,6 +1,6 @@
 # CLI, Git scopes and CI/CD integration
 
-Status: Phase 1, Git scopes, check, baselines, GitHub, SARIF and agent output implemented. Later phases below remain planned.
+Status: All commands in the table are implemented.
 
 ## CLI surface
 
@@ -20,6 +20,7 @@ Status: Phase 1, Git scopes, check, baselines, GitHub, SARIF and agent output im
 | `sourceguard scan --format github` | Escaped workflow annotations | 2 |
 | `sourceguard scan --format sarif` | SARIF 2.1.0 | 2 |
 | `sourceguard scan --format agent` | Compact agent-oriented findings | 3 |
+| `sourceguard rules list` | Discover effective rules and severities | 3 |
 | `sourceguard rules test` | Execute declarative rule regression suite | 3 |
 | `sourceguard explain CC001` | Rule intent, examples, known limitations | 3 |
 | `sourceguard doctor` | Version/runtime/config diagnostic, no scanning | 1 |
@@ -113,6 +114,22 @@ for workflow and policy changes, and scan candidate source as data with minimal
 permissions, isolated processes and no secrets. Don't use pull_request_target
 to execute untrusted PR code or config. Protect baselines similarly. A trusted
 workflow is required for enforcement against deliberately malicious policy edits.
+
+## Rule commands
+
+`rules list` shows the effective catalog, including disabled rules. Use
+`explain CC001` or another case-sensitive ID for the engine, severity,
+languages, intent, detection criteria, example, remediation and limitations.
+Both commands use the same policy resolution as scans. For discovery only,
+an absent default policy selects built-in defaults. Invalid policies,
+missing explicit configs, unknown IDs, rules outside configured languages
+and unsupported commands exit 2.
+
+`rules test` verifies the pinned toolchain and runs all bundled structural
+regression suites in isolation. It accepts no custom config or snapshot
+updates. Missing or incompatible tools exit 2. Failed or incomplete tests
+exit 3 with a diagnostic on stderr. Exit 0 prints one PASS per suite.
+These tests exercise the shipped patterns. Run `check` to gate source.
 
 ## Agent integration (Phase 3)
 

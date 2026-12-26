@@ -122,3 +122,11 @@ The Linux release test suite and the three rule snapshot suites also passed.
   all five formats. The first agent self-scan reported CC001 at 14 in the
   renderer. Replacing manual map writes with a typed Serde projection brought
   it to 3 against the unchanged maximum of 10. The self-scan then passed.
+
+- C2. CLI tests first failed on unrecognized commands and the regression
+  adapter was absent. Real pinned tests now exercise all six explanations,
+  effective policy overrides, invalid operations and all 15 structural cases.
+  Altering a snapshot in the private test copy failed with the Rust rule ID.
+  Removing successful stdout also failed. Self-scans identified overly
+  complex reporting, validation and test cases. Shared catalog descriptions,
+  separate result verification and independent policy tests addressed them.

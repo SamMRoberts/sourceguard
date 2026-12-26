@@ -150,3 +150,15 @@ The adapter uses the same embedded YAML, explicit private config and
 counts or a verified zero-byte file, and matching totals. Convert byte offsets
 to one-based byte columns and check native character positions and match text.
 Conservatively reject `ast-grep-ignore` marker text, including literals.
+
+## Bundled regression command
+
+`sourceguard rules test` stages the embedded scan YAML, reviewed config,
+three fixture files and their committed snapshots in a private directory.
+It runs `ast-grep test -c sgconfig.yml --color never` through the bounded
+runner. With 0.51.4, each suite prints a PASS record with five dots.
+A changed snapshot produced a FAIL record and a nonzero status. Require
+success, empty stderr, all three complete PASS records and the matching
+summary. Only trusted IDs are reported. Review the fixture count and
+output contract when adding cases or upgrading the pin. Continue running
+the direct command in the trusted checkout alongside this installed check.

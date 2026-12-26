@@ -1,3 +1,4 @@
+mod rules;
 use crate::{
     analyzers::{Tools, process::Process},
     application::{self, Category, Request},
@@ -35,9 +36,21 @@ enum Command {
     Scan(Scan),
     /// Enforce a profile with both engines (defaults to ci).
     Check(Options),
+    /// Explain a rule using the effective policy or built-in defaults.
+    Explain { rule_id: String },
+    /// Discover rules and verify bundled structural checks.
+    #[command(subcommand)]
+    Rules(Rules),
     /// Prepare an approval for a complete repository scan.
     #[command(subcommand)]
     Baseline(Baseline),
+}
+#[derive(Subcommand)]
+enum Rules {
+    /// List configured rules or the built-in catalog.
+    List,
+    /// Run the bundled ast-grep regression suites and snapshots.
+    Test,
 }
 #[derive(Subcommand)]
 enum Baseline {
@@ -122,12 +135,22 @@ impl Cli {
                 return ExitCode::from(3);
             }
         };
-        let path = self.config.unwrap_or_else(|| root.join("sourceguard.yml"));
-        match self.command {
-            Command::Scan(scan) => scan.execute(runner, &root, &path),
+        self.command.execute(runner, &root, self.config)
+    }
+}
+
+impl Command {
+    fn execute(self, runner: &Process, root: &Path, config: Option<PathBuf>) -> ExitCode {
+        let explicit = config.is_some();
+        let path = config.unwrap_or_else(|| root.join("sourceguard.yml"));
+        match self {
+            Command::Explain { rule_id } => rules::describe(&path, explicit, Some(&rule_id)),
+            Command::Rules(Rules::List) => rules::describe(&path, explicit, None),
+            Command::Rules(Rules::Test) => rules::test(runner, explicit),
+            Command::Scan(scan) => scan.execute(runner, root, &path),
             Command::Check(options) => {
                 let request = Request {
-                    root: &root,
+                    root,
                     config: &path,
                     paths: &[],
                     profile: options.profile.as_deref().unwrap_or("ci"),
@@ -137,7 +160,7 @@ impl Cli {
             }
             Command::Baseline(Baseline::Create { output, profile }) => {
                 let request = Request {
-                    root: &root,
+                    root,
                     config: &path,
                     paths: &[],
                     profile: &profile,

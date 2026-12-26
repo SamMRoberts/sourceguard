@@ -35,26 +35,11 @@ pub(crate) fn gate(findings: &[Finding], fail_on: Severity) -> Status {
 
 fn metrics(policy: &Policy, f: &Function, findings: &mut Vec<Finding>) {
     let checks = [
-        (
-            RuleId::Cc001,
-            "ccn",
-            f.ccn,
-            "Simplify branching or split independent responsibilities.",
-        ),
-        (
-            RuleId::Fn001,
-            "nloc",
-            f.nloc,
-            "Extract cohesive operations into named functions.",
-        ),
-        (
-            RuleId::Pa001,
-            "parameters",
-            f.parameters,
-            "Group related inputs where they form a coherent value.",
-        ),
+        (RuleId::Cc001, "ccn", f.ccn),
+        (RuleId::Fn001, "nloc", f.nloc),
+        (RuleId::Pa001, "parameters", f.parameters),
     ];
-    for (id, name, actual, guidance) in checks {
+    for (id, name, actual) in checks {
         let Some(rule) = policy.rules.get(&id) else {
             continue;
         };
@@ -76,7 +61,7 @@ fn metrics(policy: &Policy, f: &Function, findings: &mut Vec<Finding>) {
                 maximum,
             }),
             baseline_state: BaselineState::NotEvaluated,
-            guidance: guidance.into(),
+            guidance: crate::catalog::guidance(id).into(),
             acceptance: format!("{name} <= {maximum} with behavior preserved."),
         });
     }
@@ -87,19 +72,10 @@ fn structural(policy: &Policy, hit: &Hit) -> Option<Finding> {
     if severity == Severity::Off {
         return None;
     }
-    let (message, guidance) = match hit.rule_id {
-        RuleId::RustUnwrap => (
-            "Unchecked unwrap expression.",
-            "Review failure assumptions and handle missing values where appropriate.",
-        ),
-        RuleId::PythonPass => (
-            "Pass-only exception handler.",
-            "Check the intended exception types and handle or propagate failures.",
-        ),
-        RuleId::TypescriptCatch => (
-            "Empty catch block.",
-            "Review the recovery path or propagate the error.",
-        ),
+    let message = match hit.rule_id {
+        RuleId::RustUnwrap => "Unchecked unwrap expression.",
+        RuleId::PythonPass => "Pass-only exception handler.",
+        RuleId::TypescriptCatch => "Empty catch block.",
         _ => return None,
     };
     Some(Finding {
@@ -112,7 +88,7 @@ fn structural(policy: &Policy, hit: &Hit) -> Option<Finding> {
         message: message.into(),
         metric: None,
         baseline_state: BaselineState::NotEvaluated,
-        guidance: guidance.into(),
+        guidance: crate::catalog::guidance(hit.rule_id).into(),
         acceptance: "Review intent and verify failure behavior with tests.".into(),
     })
 }

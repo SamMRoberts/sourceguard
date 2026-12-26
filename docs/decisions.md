@@ -138,3 +138,11 @@ avoids repeating remediation prose while retaining every occurrence and
 its effective severity. Keep control characters escaped in untrusted data
 and omit raw diagnostics from the payload. The CLI exit mapping, policy
 and canonical v1 report remain unchanged. Static guidance works offline.
+
+### C2 — Shared rule reference and isolated regressions
+
+Share static intent and guidance between policy results, agent output and
+explanations. Resolve thresholds and severities from the validated policy.
+Catalog discovery also works before init. Keep regression data in the
+binary so installed commands test the exact shipped rules without loading
+downstream ast-grep configuration. Updates require a reviewed rebuild.

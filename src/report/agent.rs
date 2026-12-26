@@ -45,17 +45,6 @@ impl<'a> From<&'a Finding> for Occurrence<'a> {
     }
 }
 
-fn intent(id: RuleId) -> &'static str {
-    match id {
-        RuleId::Cc001 => "Keep decision paths easy to test.",
-        RuleId::Fn001 => "Keep functions short enough to review.",
-        RuleId::Pa001 => "Keep function inputs easy to distinguish.",
-        RuleId::RustUnwrap => "Avoid unexpected panics from unchecked unwrap calls.",
-        RuleId::PythonPass => "Avoid losing failures in pass-only exception handlers.",
-        RuleId::TypescriptCatch => "Avoid silently discarding errors in empty catch blocks.",
-    }
-}
-
 #[derive(Serialize)]
 struct AgentReport<'a> {
     status: Status,
@@ -74,7 +63,7 @@ pub fn agent(report: &ScanResult, mut out: impl Write) -> io::Result<()> {
     let mut rules = BTreeMap::new();
     for f in &report.findings {
         rules.entry(f.rule_id).or_insert_with(|| Action {
-            intent: intent(f.rule_id),
+            intent: crate::catalog::intent(f.rule_id),
             guidance: &f.guidance,
             acceptance: &f.acceptance,
         });

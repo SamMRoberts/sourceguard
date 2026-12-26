@@ -1,6 +1,6 @@
 # Architecture and system boundaries
 
-Status: Core scanning, CI enforcement and agent reporting implemented for v0.1. See [roadmap](roadmap.md) for delivery order and
+Status: Core scanning, CI enforcement, agent reporting and rule commands implemented for v0.1. See [roadmap](roadmap.md) for delivery order and
 [decisions](decisions.md) for rationale. The initial deliverable is a CLI, not a
 service or a GUI.
 
@@ -70,8 +70,10 @@ src/
   main.rs
   lib.rs
   cli.rs
+  cli/rules.rs         # Discovery and bundled test commands
   application.rs
   domain.rs            # Metric, Finding, RuleId, Severity, ScanResult
+  catalog.rs           # Shared intent, remediation and explanation text
   config.rs
   default.yml
   scope/               # Filesystem/Git scope and snapshot mapping

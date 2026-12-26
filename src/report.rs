@@ -1,5 +1,6 @@
 mod agent;
 pub use agent::agent;
+pub(crate) mod rules;
 pub mod sarif;
 use crate::domain::ScanResult;
 use std::io::{self, Write};

@@ -181,3 +181,6 @@ fn column(text: &str, offset: usize, pos: &Position) -> Result<u32, Error> {
     }
     u32::try_from(line.len() + 1).map_err(|_| Error::Invalid)
 }
+
+mod regression;
+pub use regression::{RegressionError, test_rules};
