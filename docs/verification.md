@@ -161,3 +161,10 @@ The Linux release test suite and the three rule snapshot suites also passed.
   passed. The documented example resolved to CCN 8. Compared with the
   installed Phase 3 binary, clean, violating, incomplete and approved
   legacy fixtures produced identical output in all five formats.
+
+- D3. The new CLI fixtures initially rejected the unknown cognitive
+  rule. A later duplicate-definition test exposed an unsafe baseline
+  match. Repeated symbols now receive no exemption. All 86 tests,
+  formatting, Clippy, pinned rule cases, schema validation and repeated
+  self-scans passed. A fresh macOS venv installed the hash-locked wheels.
+  The five-format Phase 3 comparison still passed for all four cases.

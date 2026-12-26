@@ -173,3 +173,42 @@ name can match. Aliases and calls with additional arguments are outside
 this pattern. See rule-tests/pytest.yml for the five pinned cases.
 No test framework is imported or executed. The adapter checks the exact
 number of rules applied per file and counts applicable files once.
+
+## Python cognitive complexity
+
+Enable the optional Python pack alongside the required packs. For example
+
+```yaml
+version: 1
+rule_packs: [common, rust, python, typescript, python-cognitive@1.0.0]
+rules:
+  CG001: {max: 15, severity: warning}
+```
+
+The example shows the pack default. Use a positive maximum. Python and
+python@1.0.0 are dependencies. The analyzers map still describes the two
+required tools. Enabling CG001 adds Complexipy to doctor, full checks
+and complexity scans. Off disables it. Update consumers with closed
+engine or ID lists before opting in.
+
+CG001 uses Complexipy 9.0.0 function scores, reported as
+`cognitive_complexity` with analyzer `complexipy`. Two nested ifs score
+3 versus 2 for two sequential ifs in the fixture. Review nesting and
+simplify decisions where appropriate. Complex branching may be justified.
+Scores are engine specific and distinct from CCN. Nested definitions may
+contribute to their enclosing function. Module-level logic is excluded.
+Only .py inputs are supported. No Python inputs gives not_applicable and
+an antipattern-only scan reports not_selected.
+
+An isolated Python subprocess imports the pinned package from the venv.
+An embedded bridge calls code_complexity on UTF-8 snapshot text with
+no_ignore=True and with_plans=False. It never imports repository modules.
+Each file must produce one ordered JSON row, even without functions.
+Invalid input, diagnostics, malformed rows, missing files and impossible
+ranges fail dispatch. The normal timeout, batch and stream bounds apply.
+
+Approvals bind the optional tool version through the toolchain digest.
+CG001 compares path, symbol and function source with normalized newlines
+and trailing whitespace removed. A line shift can match. A body edit
+requires fresh review even if the score improves. Duplicate names in
+one file are ambiguous and receive no exemption.

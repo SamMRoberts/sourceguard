@@ -34,6 +34,10 @@ cargo run --locked -- doctor
 The [manifest](tools/versions.json) records exact versions. Only
 the platform-specific executable is used, without npm lifecycle scripts.
 
+The Python lock also installs Complexipy 9.0.0. Existing installations
+need it only for [opt-in Python cognitive complexity](docs/analyzers.md#python-cognitive-complexity).
+Run the locked pip command above to update an existing environment.
+
 ## Scan
 
 ```sh

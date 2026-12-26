@@ -10,7 +10,7 @@ Status: All commands in the table are implemented.
 | `sourceguard init` | Write default policy; don't overwrite | 1 |
 | `sourceguard scan` | Full root scan; findings report | 1 |
 | `sourceguard scan src/file.rs` | Scan explicit in-root path(s) | 1 |
-| `sourceguard scan --only complexity` | Lizard checks only, clearly limited | 1 |
+| `sourceguard scan --only complexity` | Lizard and enabled cognitive metrics, clearly limited | 1 |
 | `sourceguard scan --only antipatterns` | ast-grep checks only, clearly limited | 1 |
 | `sourceguard scan --format json` | Canonical machine report | 1 |
 | `sourceguard check --profile ci` | Apply CI scope and enforce gate | 2 |

@@ -99,14 +99,21 @@ pub struct Policy {
     pub rule_packs: Vec<String>,
 }
 
+impl Policy {
+    pub(crate) fn cognitive(&self) -> bool {
+        self.rules
+            .get(&RuleId::Cg001)
+            .is_some_and(|r| r.severity != Severity::Off)
+    }
+}
 fn unique<T: Ord>(items: &[T]) -> bool {
     items.iter().collect::<BTreeSet<_>>().len() == items.len()
 }
 fn validate_rules(rules: &BTreeMap<RuleId, Rule>) -> Result<(), ConfigError> {
     for (&id, rule) in rules {
-        match (id.language(), rule.max) {
-            (Some(_), None) => (),
-            (None, Some(max)) if max > 0 || id == RuleId::Pa001 => (),
+        match (id.engine(), rule.max) {
+            (Engine::AstGrep, None) => (),
+            (Engine::Lizard | Engine::Complexipy, Some(max)) if max > 0 || id == RuleId::Pa001 => {}
             _ => return Err(Invalid("invalid or missing rule maximum")),
         }
     }
@@ -173,7 +180,9 @@ fn validate_header(doc: &Document) -> Result<(), ConfigError> {
         return Err(Invalid("expected version 1"));
     }
     if let Some(tools) = &doc.analyzers
-        && (tools.len() != 2 || tools.values().any(|tool| !tool.enabled))
+        && (tools.len() != 2
+            || tools.contains_key(&Engine::Complexipy)
+            || tools.values().any(|tool| !tool.enabled))
     {
         return Err(Invalid("both analyzers are required"));
     }
@@ -192,7 +201,7 @@ fn resolve_rules(
     rules.retain(|id, _| ids.contains(id));
     for id in ids {
         rules.entry(id).or_insert(Rule {
-            max: None,
+            max: (id == RuleId::Cg001).then_some(15),
             severity: Severity::Warning,
         });
     }

@@ -196,14 +196,19 @@ fn simple(result: Result<(), String>) -> ExitCode {
     }
 }
 fn doctor(runner: &Process, path: &Path) -> Result<(), String> {
-    config::load(path).map_err(|e| e.to_string())?;
-    let v = Tools::discover(runner).map_err(|e| e.to_string())?.versions;
+    let policy = config::load(path).map_err(|e| e.to_string())?;
+    let v = Tools::discover_for(runner, policy.cognitive())
+        .map_err(|e| e.to_string())?
+        .versions;
     writeln!(
         io::stdout().lock(),
-        "Python {}  Lizard {}  ast-grep {}",
+        "Python {}  Lizard {}  ast-grep {}{}",
         v.python,
         v.lizard,
-        v.ast_grep
+        v.ast_grep,
+        v.complexipy
+            .map(|s| format!("  Complexipy {s}"))
+            .unwrap_or_default()
     )
     .map_err(|e| e.to_string())
 }

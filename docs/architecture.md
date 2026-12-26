@@ -50,6 +50,8 @@ flowchart TD
   C --> D
   D --> L[Lizard adapter]
   D --> S[ast-grep adapter]
+  D --> X[Optional Complexipy subprocess]
+  X --> N
   L --> N[Normalized metrics and findings]
   S --> N
   N --> P
@@ -81,6 +83,7 @@ src/
   scope/               # Filesystem/Git scope and snapshot mapping
   analyzers/
     mod.rs
+    complexipy.rs      # Optional Python scores via embedded complexipy.py
     lizard.rs
     ast_grep.rs
     process.rs

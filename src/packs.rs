@@ -37,6 +37,12 @@ const PACKS: &[Pack] = &[
         ids: &[RuleId::TypescriptCatch],
     },
     Pack {
+        pin: "python-cognitive@1.0.0",
+        legacy: None,
+        requires: Some("python@1.0.0"),
+        ids: &[RuleId::Cg001],
+    },
+    Pack {
         pin: "pytest@1.0.0",
         legacy: None,
         requires: Some("python@1.0.0"),
@@ -87,7 +93,7 @@ fn collect_ids(packs: &[&Pack], languages: &[Language]) -> Result<BTreeSet<RuleI
                 return Err(Invalid("duplicate or conflicting rule ID"));
             }
             if pack.legacy.is_none() && id.language().is_some_and(|l| !languages.contains(&l)) {
-                return Err(Invalid("framework outside selected languages"));
+                return Err(Invalid("pack outside selected languages"));
             }
         }
     }

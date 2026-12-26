@@ -2,7 +2,7 @@ use super::label;
 use crate::{
     catalog,
     config::Policy,
-    domain::{Language, RuleId},
+    domain::{Engine, Language, RuleId},
 };
 use std::io::{self, Write};
 
@@ -14,6 +14,13 @@ fn language_name(language: Language) -> &'static str {
     }
 }
 
+fn engine_name(engine: Engine) -> &'static str {
+    match engine {
+        Engine::AstGrep => "ast-grep",
+        Engine::Lizard => "Lizard",
+        Engine::Complexipy => "Complexipy",
+    }
+}
 pub(crate) fn describe(
     policy: &Policy,
     selected: Option<RuleId>,
@@ -23,11 +30,7 @@ pub(crate) fn describe(
         if selected.is_some_and(|wanted| id != wanted) {
             continue;
         }
-        let engine = if id.language().is_some() {
-            "ast-grep"
-        } else {
-            "Lizard"
-        };
+        let engine = engine_name(id.engine());
         let title = label(&id)?;
         let severity = label(&rule.severity)?;
         if selected.is_some() {

@@ -1,3 +1,4 @@
+pub(crate) mod complexipy;
 pub mod process;
 use process::{RunError, Runner};
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,8 @@ pub struct Versions {
     pub python: String,
     pub lizard: String,
     pub ast_grep: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub complexipy: Option<String>,
 }
 #[derive(Debug, Error)]
 pub enum ToolError {
@@ -54,6 +57,9 @@ fn verify(
 }
 impl Tools {
     pub fn discover(runner: &dyn Runner) -> Result<Self, ToolError> {
+        Self::discover_for(runner, false)
+    }
+    pub(crate) fn discover_for(runner: &dyn Runner, cognitive: bool) -> Result<Self, ToolError> {
         let cwd = tempfile::tempdir()?;
         let python = resolve("python")?;
         let ast_grep = resolve("ast-grep")?;
@@ -64,8 +70,15 @@ impl Tools {
         {
             return Err(ToolError::Missing("Python virtual environment"));
         }
-        let versions: Versions = serde_json::from_str(include_str!("../../tools/versions.json"))
-            .map_err(|_| ToolError::Manifest)?;
+        let mut versions: Versions =
+            serde_json::from_str(include_str!("../../tools/versions.json"))
+                .map_err(|_| ToolError::Manifest)?;
+        if cognitive && versions.complexipy.is_none() {
+            return Err(ToolError::Manifest);
+        }
+        if !cognitive {
+            versions.complexipy = None;
+        }
         let tools = Self {
             python,
             ast_grep,
@@ -75,6 +88,14 @@ impl Tools {
         Ok(tools)
     }
     fn verify_versions(&self, runner: &dyn Runner, cwd: &Path) -> Result<(), ToolError> {
+        if let Some(expected) = &self.versions.complexipy {
+            let script = "import complexipy, importlib.metadata; print(importlib.metadata.version('complexipy'))";
+            verify(
+                runner.run(&self.python, &["-I", "-B", "-c", script], cwd)?,
+                "Complexipy",
+                expected,
+            )?;
+        }
         verify(
             runner.run(&self.python, &["-I", "--version"], cwd)?,
             "Python",

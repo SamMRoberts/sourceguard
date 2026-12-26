@@ -17,6 +17,7 @@ pub enum Language {
 pub enum Engine {
     Lizard,
     AstGrep,
+    Complexipy,
 }
 
 #[derive(
@@ -35,12 +36,20 @@ pub enum RuleId {
     TypescriptCatch,
     #[serde(rename = "AP-PYTEST-001")]
     PytestRaises,
+    Cg001,
 }
 impl RuleId {
+    pub fn engine(self) -> Engine {
+        match self {
+            Self::Cg001 => Engine::Complexipy,
+            Self::Cc001 | Self::Fn001 | Self::Pa001 => Engine::Lizard,
+            _ => Engine::AstGrep,
+        }
+    }
     pub fn language(self) -> Option<Language> {
         match self {
             Self::RustUnwrap => Some(Language::Rust),
-            Self::PythonPass | Self::PytestRaises => Some(Language::Python),
+            Self::Cg001 | Self::PythonPass | Self::PytestRaises => Some(Language::Python),
             Self::TypescriptCatch => Some(Language::Typescript),
             Self::Cc001 | Self::Fn001 | Self::Pa001 => None,
         }
@@ -103,6 +112,14 @@ pub struct Function {
     pub nloc: u32,
     pub ccn: u32,
     pub parameters: u32,
+}
+
+#[derive(Debug)]
+pub(crate) struct Cognitive {
+    pub file: String,
+    pub symbol: String,
+    pub range: Range,
+    pub score: u32,
 }
 
 #[derive(Debug)]

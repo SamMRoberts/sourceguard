@@ -2,6 +2,7 @@ use crate::domain::RuleId;
 
 pub(crate) fn intent(id: RuleId) -> &'static str {
     match id {
+        RuleId::Cg001 => "Limit nested control flow in Python functions.",
         RuleId::Cc001 => "Keep decision paths easy to test.",
         RuleId::Fn001 => "Keep functions short enough to review.",
         RuleId::Pa001 => "Keep function inputs easy to distinguish.",
@@ -14,6 +15,7 @@ pub(crate) fn intent(id: RuleId) -> &'static str {
 
 pub(crate) fn guidance(id: RuleId) -> &'static str {
     match id {
+        RuleId::Cg001 => "Consider guard clauses or extract independent nested decisions.",
         RuleId::Cc001 => "Simplify branching or split independent responsibilities.",
         RuleId::Fn001 => "Extract cohesive operations into named functions.",
         RuleId::Pa001 => "Group related inputs where they form a coherent value.",
@@ -36,6 +38,11 @@ pub(crate) struct Explanation {
 
 pub(crate) fn explain(id: RuleId) -> Explanation {
     match id {
+        RuleId::Cg001 => Explanation {
+            detection: "Complexipy Python function cognitive_complexity",
+            example: "Two nested if statements score 3. Two flat ones score 2.",
+            limitations: "Engine-specific estimate. Nested definitions can contribute to the enclosing function. Module-level code is excluded.",
+        },
         RuleId::Cc001 => Explanation {
             detection: "Function cyclomatic complexity, ccn",
             example: "Each additional independent branch can add a path.",
