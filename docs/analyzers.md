@@ -110,3 +110,16 @@ claims; do not fabricate per-file coverage from empty matches.
   and invalid output ranges. Redact secrets/raw source from logs by default.
 - Use generated fixture/golden outputs per pin, and upgrade tools only in reviewed
   changes that run all adapter and rule regressions.
+
+## Phase 1 pin probes
+
+See [installation](../README.md) and [manifest](../tools/versions.json).
+Use the virtual environment's Python with isolated mode and bytecode writes
+disabled. Lizard CSV emitted 11 fields (NLOC, CCN, tokens, parameters,
+length, location, path, name, long name, first line, last line). Even
+`--csv -C 0` returned 0 for a one-function fixture. Missing input returned
+0 with empty stdout. Require independent input checks and reject nonzero.
+ast-grep scan compact JSON gave an array, zero-based positions and byte
+offsets. A warning matched with exit 0. Error severity returned 1 with
+diagnostics. Ship warning rules only and gate in SourceGuard. Missing input
+gave 0 with stderr and an empty array. Reject unexpected diagnostics.

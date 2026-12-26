@@ -55,3 +55,16 @@ rejection by default and active maintenance. Enable deserialization only,
 without filesystem includes. globset (MIT option) validates exclusion patterns.
 thiserror and tempfile (MIT or Apache-2.0) support typed errors and isolated
 fixtures. Keep built-in defaults independent of editable repository policy.
+
+## A3 — analyzer boundary
+
+Use CPython 3.14.10 in a dedicated venv, Lizard 1.26.2 and ast-grep
+0.51.4. The Python and npm locks include package integrity hashes. Tools
+run separately and are not redistributed. Use rustix (Apache-2.0 or MIT)
+for nonblocking pipe reads and process groups, ctrlc (MIT option) for
+signal notification and serde_json (MIT or Apache-2.0) for typed JSON.
+A single process slot drains both pipes fairly without reader threads.
+Default to 30 seconds and 16 MiB per stream per invocation, adjustable via
+library Limits. These conservative bounds leave headroom over subsecond
+version probes and the 200 KB saturation fixture. No latency SLA.
+Python dependencies include pathspec (MPL-2.0) and Pygments (BSD-2-Clause), installed unmodified in the external environment.

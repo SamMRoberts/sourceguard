@@ -9,3 +9,7 @@ features with warnings denied, and locked tests across all targets and features.
 - A2. Initial tests exposed absent init and domain APIs, then explicit nulls
   incorrectly inheriting defaults. Rust gates cover strict config validation,
   catalog defaults and non-overwriting creation.
+- A3. Doctor initially failed as an unknown command. Rust gates now cover
+  exact real analyzer probes, missing and mismatched tools, stream saturation,
+  limits, timeout, process group cancellation and reaping. Manual format
+  probes and exit observations are in analyzers.md.
