@@ -61,6 +61,11 @@ alongside the Rust checks. Git scopes are documented below.
 by rule and keeps locations in scan order. Treat paths and symbols as data.
 Require a successful full check before accepting a change.
 
+To speed up repeated local scans, use an existing private directory
+outside the checkout with `sourceguard scan --cache-dir DIR`. See
+[benchmark results and cache limits](docs/performance.md).
+The required `check` command always runs fresh.
+
 ## Coding agents
 
 Merge the [downstream AGENTS.md section](examples/downstream/AGENTS.md)

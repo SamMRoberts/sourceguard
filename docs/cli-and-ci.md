@@ -42,6 +42,11 @@ separators. Operational errors generate error annotations and stderr
 diagnostics. The process exit code decides the gate, including when a
 warning fails a stricter profile.
 
+Only `scan` accepts `--cache-dir DIR`. Use a trusted private directory
+outside the scan root. Diagnostics go to stderr. Unsafe destinations
+exit 2. An unavailable or corrupt cache falls back to fresh analysis.
+See [cache behavior](performance.md). The CI check stays uncached.
+
 ## Exit contract
 
 | Code | Meaning |

@@ -12,7 +12,10 @@ use crate::{
 };
 use thiserror::Error;
 
+mod cache;
 pub use crate::domain::Category;
+pub(crate) use cache::Cache;
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Observations {
     pub category: Category,
     pub functions: Vec<Function>,
@@ -40,6 +43,7 @@ pub fn dispatch(
             .observations,
     )
 }
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Detailed {
     observations: Observations,
     signatures: Vec<String>,
@@ -140,28 +144,48 @@ pub fn scan_scoped(
     request: &Request<'_>,
     scope: Option<scope::GitScope<'_>>,
 ) -> ScanResult {
-    execute(runner, request, scope, Intent::Scan).0
+    scan_for_cli(runner, request, scope, None, None)
 }
 pub(crate) fn prepare_baseline(
     runner: &dyn Runner,
     request: &Request<'_>,
 ) -> (ScanResult, Option<Vec<u8>>) {
-    execute(runner, request, None, Intent::Create)
+    execute(
+        runner,
+        request,
+        None,
+        Intent {
+            create: true,
+            cache: None,
+            ranges: None,
+        },
+    )
 }
 use crate::domain::Range;
 
-enum Intent<'a> {
-    Scan,
-    Create,
-    Unicode(&'a mut Vec<Range>),
+struct Intent<'a> {
+    create: bool,
+    cache: Option<&'a mut Cache>,
+    ranges: Option<&'a mut Vec<Range>>,
 }
-pub(crate) fn scan_with_positions(
+pub(crate) fn scan_for_cli(
     runner: &dyn Runner,
     request: &Request<'_>,
     scope: Option<scope::GitScope<'_>>,
-    ranges: &mut Vec<Range>,
+    cache: Option<&mut Cache>,
+    ranges: Option<&mut Vec<Range>>,
 ) -> ScanResult {
-    execute(runner, request, scope, Intent::Unicode(ranges)).0
+    execute(
+        runner,
+        request,
+        scope,
+        Intent {
+            create: false,
+            cache,
+            ranges,
+        },
+    )
+    .0
 }
 
 type Failure = (ErrorCode, String);
@@ -193,25 +217,27 @@ fn run_scan(
     let scope = effective_scope(request, profile, scope);
     let tools = Tools::discover_for(runner, policy.cognitive()).map_err(tool_failure)?;
     let kind = kind(request, scope);
-    let full = matches!(kind, Kind::Repository) && request.category == Category::All;
-    let approval = profile
-        .baseline_file
-        .as_ref()
-        .map(|name| request.config.with_file_name(name));
     let rules = ast_grep::Rules::selected(policy.rules.keys().copied());
-    let plan = BaselinePlan::resolve(
-        matches!(intent, Intent::Create),
-        full,
-        approval,
-        &policy,
-        &tools.versions,
-    )?;
+    let plan = BaselinePlan::prepare(request, profile, &kind, &intent, (&policy, &tools.versions))?;
     let snap = scope::capture_scoped(runner, request.root, request.paths, &policy, scope)
         .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
-    let outcome = dispatch_detailed(runner, &tools, &snap, request.category, &rules);
+    let fresh = || dispatch_detailed(runner, &tools, &snap, request.category, &rules);
+    let outcome = if let Some(cache) = intent.cache {
+        let key = cache::key(
+            &snap,
+            request,
+            &policy,
+            &tools.versions,
+            &rules.yaml(),
+            cache::SCHEMA,
+        );
+        cache.run(&snap, key, fresh)
+    } else {
+        fresh()
+    };
     let mut evaluation = Evaluation::new(kind, profile.fail_on);
     let output = plan.evaluate(&mut evaluation, outcome, &snap, &policy)?;
-    if let Intent::Unicode(ranges) = intent {
+    if let Some(ranges) = intent.ranges {
         *ranges = snap
             .unicode_ranges(&evaluation.findings)
             .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
@@ -243,6 +269,21 @@ enum BaselinePlan {
     },
 }
 impl BaselinePlan {
+    fn prepare(
+        request: &Request<'_>,
+        profile: &config::Profile,
+        kind: &Kind,
+        intent: &Intent<'_>,
+        (policy, versions): (&Policy, &Versions),
+    ) -> Result<Self, Failure> {
+        let full = matches!(kind, Kind::Repository) && request.category == Category::All;
+        let approval = profile
+            .baseline_file
+            .as_ref()
+            .map(|name| request.config.with_file_name(name));
+        Self::resolve(intent.create, full, approval, policy, versions)
+    }
+
     fn resolve(
         creating: bool,
         full: bool,

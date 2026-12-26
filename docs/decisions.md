@@ -190,3 +190,15 @@ Select Complexipy as an optional subprocess with its own version, ranges,
 coverage and observations. Tests verify flat and nested decisions,
 suppression handling and malformed Python. Never infer equivalent
 scores from Lizard or apply Python thresholds to untested languages.
+
+### D4 — Opt-in whole-snapshot SQLite reuse
+
+The [benchmark](performance.md) showed substantial repeated analyzer
+cost even on three files. A whole-snapshot entry avoids partial coverage
+merges and keeps concurrency unchanged. Local users can trade disk space
+and exact-repeat dependence for measured warm-scan savings. CI and
+approval creation remain fresh. Use rusqlite 0.44.0 and libsqlite3-sys
+0.41.0 (MIT) with bundled public-domain SQLite 3.55.0 for consistent
+behavior on both targets. The lock adds MIT-compatible build tools and
+fallible iterators. Release packaging includes the crate notices. A C
+compiler is needed to build the bundled library.

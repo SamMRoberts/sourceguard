@@ -104,7 +104,7 @@ pub struct Finding {
     pub acceptance: String,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub struct Function {
     pub file: String,
     pub symbol: String,
@@ -114,7 +114,7 @@ pub struct Function {
     pub parameters: u32,
 }
 
-#[derive(Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 pub(crate) struct Cognitive {
     pub file: String,
     pub symbol: String,
@@ -122,7 +122,7 @@ pub(crate) struct Cognitive {
     pub score: u32,
 }
 
-#[derive(Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 pub struct Hit {
     pub file: String,
     pub rule_id: RuleId,

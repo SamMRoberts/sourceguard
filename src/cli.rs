@@ -67,6 +67,9 @@ enum Baseline {
 #[derive(Args)]
 #[command(group(clap::ArgGroup::new("scope").args(["paths","changed","staged","base"])))]
 struct Scan {
+    /// Reuse observations in an existing private directory outside the project.
+    #[arg(long)]
+    cache_dir: Option<PathBuf>,
     /// Scan staged, unstaged and nonignored untracked working files.
     #[arg(long)]
     changed: bool,
@@ -158,7 +161,7 @@ impl Command {
                     profile: options.profile.as_deref().unwrap_or("ci"),
                     category: Category::All,
                 };
-                options.evaluate(runner, &request, None)
+                options.evaluate(runner, &request, None, None)
             }
             Command::Baseline(Baseline::Create { output, profile }) => {
                 let request = Request {
@@ -233,7 +236,8 @@ impl Scan {
         } else {
             self.base.as_deref().map(scope::GitScope::Base)
         };
-        self.options.evaluate(runner, &request, mode)
+        self.options
+            .evaluate(runner, &request, mode, self.cache_dir.as_deref())
     }
 }
 impl Options {
@@ -242,13 +246,32 @@ impl Options {
         runner: &Process,
         request: &Request<'_>,
         mode: Option<scope::GitScope<'_>>,
+        cache_dir: Option<&Path>,
     ) -> ExitCode {
-        let mut ranges = Vec::new();
-        let result = if matches!(self.format, Format::Sarif) || self.sarif_output.is_some() {
-            application::scan_with_positions(runner, request, mode, &mut ranges)
-        } else {
-            application::scan_scoped(runner, request, mode)
+        let mut cache = match cache_dir
+            .map(|d| application::Cache::new(d, request.root))
+            .transpose()
+        {
+            Ok(cache) => cache,
+            Err(e) => {
+                return self.finish(ScanResult::incomplete(
+                    ErrorCode::Configuration,
+                    format!("invalid cache directory: {e}"),
+                ));
+            }
         };
+        let mut ranges = Vec::new();
+        let unicode = matches!(self.format, Format::Sarif) || self.sarif_output.is_some();
+        let result = application::scan_for_cli(
+            runner,
+            request,
+            mode,
+            cache.as_mut(),
+            unicode.then_some(&mut ranges),
+        );
+        if let Some(cache) = cache {
+            eprintln!("cache {}", cache.status);
+        }
         if runner.interrupted() {
             return self.finish(ScanResult::incomplete(
                 ErrorCode::Interrupted,

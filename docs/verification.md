@@ -168,3 +168,17 @@ The Linux release test suite and the three rule snapshot suites also passed.
   formatting, Clippy, pinned rule cases, schema validation and repeated
   self-scans passed. A fresh macOS venv installed the hash-locked wheels.
   The five-format Phase 3 comparison still passed for all four cases.
+
+- D4. The [initial profile and final benchmark](performance.md)
+  measured full and changed scans, subprocess costs and peak memory.
+  The cache tests first failed on the unrecognized option. A subsequent
+  foreign database test exposed missing application ID validation.
+  All 93 tests, formatting, Clippy, pinned rule suites and schemas
+  passed. Tests include content, path, versions, rule YAML, policy,
+  category and schema invalidation, corrupt rows and files, missing
+  approvals, incomplete analysis and bounded eviction. All five renderers
+  produced identical fresh and warm self-scan output for local and CI
+  profiles, changed files and an opt-in cognitive policy. The Phase 3
+  fixture comparison passed again. Two independent macOS arm64 release
+  builds produced identical archives and the extracted CLI passed doctor
+  and check.
