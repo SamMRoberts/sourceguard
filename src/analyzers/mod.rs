@@ -125,3 +125,4 @@ fn checked(output: std::process::Output) -> Result<Vec<u8>, AnalysisError> {
     }
     Ok(output.stdout)
 }
+pub mod ast_grep;

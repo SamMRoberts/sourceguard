@@ -1,0 +1,6 @@
+id: AP-RUST-001
+language: Rust
+severity: warning
+message: Review unchecked unwrap.
+rule:
+  pattern: $EXPR.unwrap()

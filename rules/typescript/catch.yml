@@ -1,0 +1,9 @@
+id: AP-TS-001
+language: TypeScript
+severity: warning
+message: Review empty catch block.
+rule:
+  kind: catch_clause
+  has:
+    kind: statement_block
+    regex: '^\{\s*\}$'

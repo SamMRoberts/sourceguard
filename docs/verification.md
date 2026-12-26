@@ -16,3 +16,7 @@ features with warnings denied, and locked tests across all targets and features.
 - A4. The missing Lizard module failed the new contract tests. Rust gates
   now include pinned live metrics compared with generated CSV, missing files,
   malformed and unmapped rows, CSV quoting and suppression rejection.
+- A5. Tests first reported missing rules and adapter. The initial TypeScript
+  matcher missed empty blocks. All three rule suites now pass with committed
+  snapshots. Rust gates include live hits and clean scans, UTF-8 normalization,
+  empty files, suppression and malformed report rejection.

@@ -134,3 +134,21 @@ in Rust and TypeScript. The adapter also passes --no-gitignore and accepts
 only explicit snapshot basenames. CSV cannot prove per-file processing for
 files without rows. Reject possible upstream `#lizard forgive` directives
 conservatively, including marker text inside literals.
+
+## Catalog v1 capability matrix
+
+| Language | CC001 / FN001 / PA001 | Structural rule (warning) | Example and counterexample | Limits and response |
+|---|---|---|---|---|
+| Rust .rs | CCN, NLOC, parameters | AP-RUST-001 | `x.unwrap()` vs `x.unwrap_or(0)` | Receiver type unknown. Review panic assumptions, handle missing values or propagate errors where appropriate. Test code can match. |
+| Python .py | CCN, NLOC, parameters | AP-PY-001 | `except: pass` vs `except: raise` | Pass-only handlers can hide failures. Check intent, narrow exceptions or handle them. Deliberate ignores can match. |
+| TypeScript .ts | CCN, NLOC, parameters | AP-TS-001 | `catch {}` vs `catch { throw e }` | Whitespace-only blocks can hide failures. Review recovery or propagation. Commented blocks and TSX are outside this rule. |
+
+Run `ast-grep test -c sgconfig.yml` for the corresponding language file in
+rule-tests and its snapshots. Reproduce tests/golden/patterns.json from
+tests/fixtures/patterns with
+`ast-grep scan -c ../../../sgconfig.yml --json=compact -j 1 hit.py hit.rs hit.ts`.
+The adapter uses the same embedded YAML, explicit private config and
+`--inspect entity`. Require all three rules, per-file language and application
+counts or a verified zero-byte file, and matching totals. Convert byte offsets
+to one-based byte columns and check native character positions and match text.
+Conservatively reject `ast-grep-ignore` marker text, including literals.

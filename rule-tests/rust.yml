@@ -1,0 +1,8 @@
+id: AP-RUST-001
+valid:
+  - 'fn f() { x.unwrap_or(0); }'
+  - 'fn f() { let s = "x.unwrap()"; }'
+  - 'fn f() { x.unwrap(1); }'
+invalid:
+  - 'fn f() { x.unwrap(); }'
+  - '#[test] fn nested() { if ok { result().unwrap(); } }'

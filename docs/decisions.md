@@ -73,3 +73,10 @@ Python dependencies include pathspec (MPL-2.0) and Pygments (BSD-2-Clause), inst
 
 Use the csv crate (MIT or Unlicense) with typed fields and explicit row
 width, termination, path and line validation. Keep policy out of the adapter.
+
+## A5 — structural coverage
+
+Embed reviewed YAML and pass it as inline rules with a private empty
+configuration. Rule IDs are already canonical. Require the pinned entity
+trace, since JSON matches alone give no evidence on clean files. Treat
+trace changes as incompatible until the adapter is reviewed.
