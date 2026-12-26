@@ -88,34 +88,15 @@ starting line is outside the diff. Full repository CI remains authoritative.
 
 ## GitHub Actions contract (Phase 2)
 
-Target workflow sketch. Installation is deliberately a placeholder until the
-release/bootstrap mechanism exists. Do not commit this as a runnable required
-check before replacing the placeholder. Pin action versions to reviewed commit
-SHAs, analyzer artifacts to checksums, and SourceGuard to a version.
-
-```yaml
-name: SourceGuard
-on:
-  pull_request:
-  push:
-    branches: [main]
-permissions:
-  contents: read
-jobs:
-  quality:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4 # replace with reviewed full SHA
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Install verified toolchain
-        run: |
-          echo "Replace with pinned SourceGuard + Lizard + ast-grep installation"
-          exit 1
-      - name: Evaluate policy
-        run: sourceguard check --profile ci --format github
-```
+The [Ubuntu workflow](../.github/workflows/sourceguard.yml) builds a
+reviewed, commit-pinned SourceGuard revision under the runner's temporary
+directory. Policy, embedded rules, Cargo and analyzer locks, and gate tests
+come from that revision. Update the pin in a separately reviewed change
+when adopting a policy or scanner update. The read-only token is scoped
+to fetching the archive and checkout uses no persisted credentials.
+The candidate is checked out after setup and tested as data, with the
+trusted config path and both engines. A second Rust workflow runs candidate
+tests and is separate from the trusted quality decision.
 
 Use a required check named SourceGuard / quality via rulesets or branch protection
 when repository settings permit. No `continue-on-error`, swallowed exit codes, or

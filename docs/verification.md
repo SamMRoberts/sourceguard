@@ -80,3 +80,6 @@ The Linux release test suite and the three rule snapshot suites also passed.
   scopes. CLI tests compare scan and check JSON, verify warning gates,
   annotation escaping and failures for missing tools and rejected inputs.
   Git fixtures exercise profile defaults and explicit overrides.
+  All 47 Rust tests, fmt, Clippy, rule tests and both self-scans passed.
+  The Ubuntu quality workflow runs the pinned check tests before scanning
+  candidate data. Its evaluation step directly returns the CLI exit status.
