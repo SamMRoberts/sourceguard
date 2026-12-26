@@ -47,4 +47,17 @@ arguments, policy or tools, and 3 means an operational failure. Interrupts
 return 130 when handled. Check scope and coverage before relying on a pass.
 See the [report schema](docs/report-v1.schema.json), [capability matrix](docs/analyzers.md)
 and [verification notes](docs/verification.md). Run `ast-grep test -c sgconfig.yml`
-alongside the Rust checks. Phase 1 has no changed/staged modes or baselines.
+alongside the Rust checks. Git scopes are documented below.
+
+## Git scopes
+
+```sh
+sourceguard scan --changed
+sourceguard scan --staged
+sourceguard scan --base origin/main
+```
+
+Choose one scope or explicit paths. Changed scans use whole working files
+including nonignored untracked additions. Staged scans read the index.
+Base scans read committed HEAD blobs since the unique merge base. Fetch
+complete history before base scans. No scan fetches objects or edits Git.

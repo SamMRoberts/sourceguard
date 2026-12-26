@@ -93,3 +93,13 @@ Use trusted catalog messages for presentation and escape terminal paths.
 A failed dispatch cannot establish complete coverage, so retain known scope
 and versions but discard intermediate observations. New output destinations
 use exclusive creation. CLI exit mapping applies after report writes.
+
+## B1 — Git scope inputs
+
+Use raw NUL-delimited diffs without rename detection so renames become
+deletions and additions. Capture full destination object IDs directly from
+the index or committed diff. Resolve base and HEAD once. The existing
+snapshot path, encoding, size and coverage checks apply to all origins.
+Disable optional locks, lazy fetch, external diffs, text conversion and
+hooks. Use content-aware diff for unstaged edits to avoid false positives
+from metadata-only changes. Fail closed on local clean/process filters.

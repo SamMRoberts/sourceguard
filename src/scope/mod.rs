@@ -1,3 +1,5 @@
+mod git;
+pub use git::GitScope;
 mod selection;
 use crate::{
     analyzers::process::{RunError, Runner},
@@ -27,6 +29,10 @@ pub enum ScopeError {
     Encoding,
     #[error("Git enumeration failed")]
     Git,
+    #[error("changed scope cannot run with repository clean or process filters")]
+    Filter,
+    #[error("cannot resolve base or unique merge base; fetch the ref and full history")]
+    History,
     #[error(transparent)]
     Process(#[from] RunError),
     #[error("scope I/O: {0}")]
@@ -43,7 +49,7 @@ pub struct Snapshot {
 struct Entry {
     path: String,
     text: String,
-    metadata: Metadata,
+    metadata: Option<Metadata>,
 }
 
 const FILE_BYTES: u64 = 2 * 1024 * 1024;
@@ -84,6 +90,9 @@ fn read(root: &File, path: String) -> Result<Entry, Error> {
     }
     let mut data = Vec::new();
     file.take(FILE_BYTES + 1).read_to_end(&mut data)?;
+    entry(path, data, Some(metadata))
+}
+fn entry(path: String, data: Vec<u8>, metadata: Option<Metadata>) -> Result<Entry, Error> {
     if data.len() as u64 > FILE_BYTES {
         return Err(Error::Limit);
     }
@@ -165,31 +174,47 @@ pub fn capture(
     paths: &[PathBuf],
     policy: &Policy,
 ) -> Result<Snapshot, Error> {
+    capture_scoped(runner, root, paths, policy, None)
+}
+pub fn capture_scoped(
+    runner: &dyn Runner,
+    root: &Path,
+    paths: &[PathBuf],
+    policy: &Policy,
+    scope: Option<GitScope<'_>>,
+) -> Result<Snapshot, Error> {
     let root = root.canonicalize()?;
     let dir = File::open(&root)?;
-    let selected = selection::select(runner, &root, &dir, paths)?;
+    let selected = selection::resolve(runner, &root, &dir, paths, scope)?;
     let mut snap = Snapshot {
         dir: tempfile::tempdir()?,
         coverage: Coverage::default(),
         files: BTreeMap::new(),
     };
-    stage_selected(&mut snap, &dir, selected, policy)?;
+    stage_selected(&mut snap, selected, policy, |path, oid| match oid {
+        Some(id) => entry(
+            path,
+            git::run(runner, &root, &["cat-file", "blob", &id])?,
+            None,
+        ),
+        None => read(&dir, path),
+    })?;
     verify_worktree(&snap, &dir)?;
     Ok(snap)
 }
 fn stage_selected(
     snap: &mut Snapshot,
-    dir: &File,
-    selected: std::collections::BTreeSet<String>,
+    selected: git::Selection,
     policy: &Policy,
+    load: impl Fn(String, Option<String>) -> Result<Entry, Error>,
 ) -> Result<(), Error> {
     let mut bytes = 0;
-    for path in selected {
+    for (path, oid) in selected {
         let Some(ext) = extension(&path, policy, &mut snap.coverage) else {
             continue;
         };
         let name = format!("f{:05}.{ext}", snap.files.len());
-        let entry = read(dir, path)?;
+        let entry = load(path, oid)?;
         bytes += entry.text.len();
         if bytes > TOTAL_BYTES || snap.files.len() >= FILE_COUNT {
             return Err(Error::Limit);
@@ -200,8 +225,11 @@ fn stage_selected(
 }
 fn verify_worktree(snap: &Snapshot, dir: &File) -> Result<(), Error> {
     for entry in snap.files.values() {
+        let Some(metadata) = &entry.metadata else {
+            continue;
+        };
         let file = open_relative(dir, Path::new(&entry.path))?;
-        if !stable(&entry.metadata, &file.metadata()?) {
+        if !stable(metadata, &file.metadata()?) {
             return Err(Error::Changed);
         }
     }

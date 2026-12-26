@@ -1,6 +1,6 @@
 # CLI, Git scopes and CI/CD integration
 
-Status: Phase 1 commands implemented. Later phases below remain planned.
+Status: Phase 1 commands and Git scopes implemented. Later phases below remain planned.
 
 ## CLI surface
 
@@ -160,3 +160,9 @@ resolve from the caller's working directory. Output files use exclusive
 creation. Argument parsing errors use Clap stderr and exit 2 before a
 report exists. After parsing, JSON produces one document including scan
 errors unless the destination itself fails.
+
+B1 adds `changed`, `staged` and `base` scope kinds to the report. These
+scopes require Git. The policy is selected independently of source bytes.
+Ambiguous merge bases, shallow history for base scans, unresolved refs,
+unmerged paths and unsupported source entries fail closed. Changed scans
+reject repository clean/process filters before comparing working files.

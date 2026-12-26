@@ -186,6 +186,9 @@ pub struct EngineReport {
 #[derive(schemars::JsonSchema, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
+    Changed,
+    Staged,
+    Base,
     Repository,
     Explicit,
 }

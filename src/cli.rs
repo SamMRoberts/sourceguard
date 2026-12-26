@@ -35,7 +35,17 @@ enum Command {
     Scan(Scan),
 }
 #[derive(Args)]
+#[command(group(clap::ArgGroup::new("scope").args(["paths","changed","staged","base"])))]
 struct Scan {
+    /// Scan staged, unstaged and nonignored untracked working files.
+    #[arg(long)]
+    changed: bool,
+    /// Scan index blobs relative to HEAD.
+    #[arg(long)]
+    staged: bool,
+    /// Scan HEAD blobs changed since the merge base with REF.
+    #[arg(long, value_name = "REF")]
+    base: Option<String>,
     paths: Vec<PathBuf>,
     #[arg(long, default_value = "local")]
     profile: String,
@@ -131,7 +141,14 @@ impl Scan {
             profile: &self.profile,
             category,
         };
-        let result = application::scan(runner, &request);
+        let mode = if self.changed {
+            Some(scope::GitScope::Changed)
+        } else if self.staged {
+            Some(scope::GitScope::Staged)
+        } else {
+            self.base.as_deref().map(scope::GitScope::Base)
+        };
+        let result = application::scan_scoped(runner, &request, mode);
         if runner.interrupted() {
             return self.finish(ScanResult::incomplete(
                 ErrorCode::Interrupted,

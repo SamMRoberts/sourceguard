@@ -8,7 +8,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-const MAX_ENTRIES: usize = 100_000;
+pub(super) const MAX_ENTRIES: usize = 100_000;
 
 pub fn git_root(root: &Path) -> Result<Option<PathBuf>, Error> {
     for dir in root.ancestors() {
@@ -30,27 +30,15 @@ fn git_paths(runner: &dyn Runner, root: &Path) -> Result<BTreeSet<String>, Error
     Ok(all)
 }
 
-fn git_list(runner: &dyn Runner, root: &Path, options: &[&str]) -> Result<BTreeSet<String>, Error> {
-    let mut args = vec![
-        "-c",
-        "core.fsmonitor=false",
-        "-c",
-        "core.hooksPath=/dev/null",
-        "ls-files",
-        "-z",
-    ];
+pub(super) fn git_list(
+    runner: &dyn Runner,
+    root: &Path,
+    options: &[&str],
+) -> Result<BTreeSet<String>, Error> {
+    let mut args = vec!["ls-files", "-z"];
     args.extend_from_slice(options);
     args.extend(["--", "."]);
-    let git = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-        .filter(|p| p.is_absolute())
-        .map(|p| p.join("git"))
-        .find(|p| p.is_file())
-        .ok_or(Error::Git)?;
-    let out = runner.run(&git, &args, root)?;
-    if !out.status.success() || !out.stderr.is_empty() {
-        return Err(Error::Git);
-    }
-    parse_paths(&out.stdout)
+    parse_paths(&super::git::run(runner, root, &args)?)
 }
 
 fn parse_paths(data: &[u8]) -> Result<BTreeSet<String>, Error> {
@@ -95,7 +83,7 @@ fn is_dir(dir: &File, name: &str) -> io::Result<bool> {
     let stat = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW)?;
     Ok(FileType::from_raw_mode(stat.st_mode) == FileType::Directory)
 }
-fn validate(path: &Path) -> Result<(), Error> {
+pub(super) fn validate(path: &Path) -> Result<(), Error> {
     if path.as_os_str().is_empty() || path.to_str().is_none() {
         return Err(Error::Path);
     }
@@ -109,7 +97,24 @@ fn validate(path: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-pub fn select(
+pub(super) fn resolve(
+    runner: &dyn Runner,
+    root: &Path,
+    dir: &File,
+    paths: &[PathBuf],
+    scope: Option<super::GitScope<'_>>,
+) -> Result<super::git::Selection, Error> {
+    Ok(match scope {
+        Some(_) if !paths.is_empty() => return Err(Error::Path),
+        Some(mode) => super::git::select(runner, root, mode)?,
+        None => select(runner, root, dir, paths)?
+            .into_iter()
+            .map(|name| (name, None))
+            .collect(),
+    })
+}
+
+fn select(
     runner: &dyn Runner,
     root: &Path,
     dir: &File,

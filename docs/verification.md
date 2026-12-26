@@ -59,3 +59,19 @@ Single local observations using a monotonic clock and the high-water
 mark from Python getrusage(RUSAGE_CHILDREN) across the runs. RSS is not
 a sum of concurrent processes. No performance guarantee is implied.
 The Linux release test suite and the three rule snapshot suites also passed.
+
+## Phase 2
+
+- B1. Phase 1 revalidation passed all 32 tests and both installed-binary
+  smoke runs. New Git tests initially failed on unknown options. Subsequent
+  tests caught identical rewrites and a missing filter guard. Real Git
+  fixtures cover unborn HEAD, index/worktree divergence, renames, deletions,
+  unusual paths, ignored/untracked files, merge bases and shallow history.
+
+  Additional Git cases verify structural findings on committed/index blobs
+  against different working bytes and reject symlink destinations in both
+  scopes. In three local macOS arm64 debug runs per scope, median wall
+  time was 0.577 s for 31 repository inputs and 0.528 s for 9 changed
+  inputs on the B1 worktree. Repeated JSON agreed within each scope.
+  Findings for shared paths and the policy digest agreed across scopes.
+  These measurements are observations, not a guarantee.

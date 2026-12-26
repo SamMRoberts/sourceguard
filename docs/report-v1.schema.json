@@ -311,6 +311,9 @@
     "Kind": {
       "type": "string",
       "enum": [
+        "changed",
+        "staged",
+        "base",
         "repository",
         "explicit"
       ]

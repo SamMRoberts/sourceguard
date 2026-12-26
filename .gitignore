@@ -24,3 +24,6 @@ rustc-ice-*.txt
 #.idea/
 
 .DS_Store
+
+# Default local scan output from the README
+/report.json

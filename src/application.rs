@@ -82,14 +82,25 @@ pub struct Request<'a> {
 }
 
 pub fn scan(runner: &dyn Runner, request: &Request<'_>) -> ScanResult {
-    match run_scan(runner, request) {
+    scan_scoped(runner, request, None)
+}
+pub fn scan_scoped(
+    runner: &dyn Runner,
+    request: &Request<'_>,
+    scope: Option<scope::GitScope<'_>>,
+) -> ScanResult {
+    match run_scan(runner, request, scope) {
         Ok(result) => result,
         Err((code, message)) => ScanResult::incomplete(code, message),
     }
 }
 type Failure = (ErrorCode, String);
 
-fn run_scan(runner: &dyn Runner, request: &Request<'_>) -> Result<ScanResult, Failure> {
+fn run_scan(
+    runner: &dyn Runner,
+    request: &Request<'_>,
+    scope: Option<scope::GitScope<'_>>,
+) -> Result<ScanResult, Failure> {
     let policy =
         config::load(request.config).map_err(|e| (ErrorCode::Configuration, e.to_string()))?;
     let profile = policy
@@ -97,7 +108,7 @@ fn run_scan(runner: &dyn Runner, request: &Request<'_>) -> Result<ScanResult, Fa
         .get(request.profile)
         .ok_or((ErrorCode::Configuration, "unknown profile".into()))?;
     let tools = Tools::discover(runner).map_err(tool_failure)?;
-    let snap = scope::capture(runner, request.root, request.paths, &policy)
+    let snap = scope::capture_scoped(runner, request.root, request.paths, &policy, scope)
         .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
     let outcome = dispatch(runner, &tools, &snap, request.category);
     let (status, findings, errors) = match outcome {
@@ -125,6 +136,7 @@ fn run_scan(runner: &dyn Runner, request: &Request<'_>) -> Result<ScanResult, Fa
         &tools.versions,
         snap.coverage,
         Evaluation {
+            kind: kind(request, scope),
             status,
             findings,
             errors,
@@ -132,7 +144,17 @@ fn run_scan(runner: &dyn Runner, request: &Request<'_>) -> Result<ScanResult, Fa
     ))
 }
 
+fn kind(request: &Request<'_>, scope: Option<scope::GitScope<'_>>) -> Kind {
+    match scope {
+        Some(scope::GitScope::Changed) => Kind::Changed,
+        Some(scope::GitScope::Staged) => Kind::Staged,
+        Some(scope::GitScope::Base(_)) => Kind::Base,
+        None if request.paths.is_empty() => Kind::Repository,
+        None => Kind::Explicit,
+    }
+}
 struct Evaluation {
+    kind: Kind,
     status: Status,
     findings: Vec<crate::domain::Finding>,
     errors: Vec<Diagnostic>,
@@ -145,6 +167,7 @@ fn assemble(
     evaluation: Evaluation,
 ) -> ScanResult {
     let Evaluation {
+        kind,
         status,
         findings,
         errors,
@@ -169,11 +192,7 @@ fn assemble(
         schema_version: 1,
         status,
         scope: Some(ScopeReport {
-            kind: if request.paths.is_empty() {
-                Kind::Repository
-            } else {
-                Kind::Explicit
-            },
+            kind,
             category: request.category,
             files_selected: coverage.eligible,
             empty: coverage.eligible == 0,

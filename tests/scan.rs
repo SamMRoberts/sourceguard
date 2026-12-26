@@ -170,7 +170,7 @@ fn operational_failure_takes_precedence_with_provenance() {
 #[test]
 fn rejects_later_phase_flags() {
     let root = project();
-    let out = command(root.path()).arg("--changed").output().unwrap();
+    let out = command(root.path()).arg("--format=agent").output().unwrap();
     assert_eq!(out.status.code(), Some(2));
     assert!(!out.stderr.is_empty());
 }
