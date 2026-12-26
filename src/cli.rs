@@ -1,3 +1,4 @@
+mod history;
 mod mcp;
 mod rules;
 use crate::{
@@ -29,6 +30,8 @@ pub struct Cli {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Record and compare local quality history as JSON.
+    History(history::History),
     /// Serve read-only MCP tools on stdio for one explicit --root.
     #[command(
         override_usage = "sourceguard mcp --root <ROOT>",
@@ -161,10 +164,10 @@ impl Command {
         let explicit = config.is_some();
         let path = config.unwrap_or_else(|| root.join("sourceguard.yml"));
         match self {
+            Command::History(history) => history.run(runner, root, &path),
             Command::Mcp => mcp::serve(root, runner),
             Command::Explain { rule_id } => rules::describe(&path, explicit, Some(&rule_id)),
-            Command::Rules(Rules::List) => rules::describe(&path, explicit, None),
-            Command::Rules(Rules::Test) => rules::test(runner, explicit),
+            Command::Rules(command) => command.execute(runner, &path, explicit),
             Command::Scan(scan) => scan.execute(runner, root, &path),
             Command::Check(options) => {
                 let request = Request {
@@ -189,6 +192,15 @@ impl Command {
             Command::Init => simple(config::init(&path).map_err(|e| e.to_string())),
             Command::Policy => rules::policy(&path),
             Command::Doctor => simple(doctor(runner, &path)),
+        }
+    }
+}
+
+impl Rules {
+    fn execute(self, runner: &Process, path: &Path, explicit: bool) -> ExitCode {
+        match self {
+            Self::List => rules::describe(path, explicit, None),
+            Self::Test => rules::test(runner, explicit),
         }
     }
 }

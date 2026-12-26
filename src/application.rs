@@ -13,6 +13,8 @@ use crate::{
 use thiserror::Error;
 
 mod cache;
+pub(crate) mod history;
+mod storage;
 pub use crate::domain::Category;
 pub(crate) use cache::Cache;
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -155,6 +157,7 @@ pub(crate) fn prepare_baseline(
         request,
         None,
         Intent {
+            history: None,
             create: true,
             cache: None,
             ranges: None,
@@ -164,6 +167,7 @@ pub(crate) fn prepare_baseline(
 use crate::domain::Range;
 
 struct Intent<'a> {
+    history: Option<&'a mut Option<history::Evidence>>,
     create: bool,
     cache: Option<&'a mut Cache>,
     ranges: Option<&'a mut Vec<Range>>,
@@ -180,6 +184,7 @@ pub(crate) fn scan_for_cli(
         request,
         scope,
         Intent {
+            history: None,
             create: false,
             cache,
             ranges,
@@ -206,7 +211,7 @@ fn run_scan(
     runner: &dyn Runner,
     request: &Request<'_>,
     scope: Option<scope::GitScope<'_>>,
-    intent: Intent<'_>,
+    mut intent: Intent<'_>,
 ) -> Result<Outcome, Failure> {
     let policy =
         config::load(request.config).map_err(|e| (ErrorCode::Configuration, e.to_string()))?;
@@ -222,7 +227,7 @@ fn run_scan(
     let snap = scope::capture_scoped(runner, request.root, request.paths, &policy, scope)
         .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
     let fresh = || dispatch_detailed(runner, &tools, &snap, request.category, &rules);
-    let outcome = if let Some(cache) = intent.cache {
+    let outcome = if let Some(cache) = intent.cache.take() {
         let key = cache::key(
             &snap,
             request,
@@ -236,18 +241,40 @@ fn run_scan(
         fresh()
     };
     let mut evaluation = Evaluation::new(kind, profile.fail_on);
-    let output = plan.evaluate(&mut evaluation, outcome, &snap, &policy)?;
-    if let Some(ranges) = intent.ranges {
-        *ranges = snap
-            .unicode_ranges(&evaluation.findings)
-            .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
-    }
+    let output = plan.evaluate(&mut evaluation, outcome.as_ref(), &snap, &policy)?;
+    intent.capture(
+        &outcome,
+        &snap,
+        (&policy, &tools.versions),
+        &evaluation.findings,
+    )?;
     Ok((
         assemble(request, policy, &tools.versions, snap.coverage, evaluation),
         output,
     ))
 }
 
+impl Intent<'_> {
+    fn capture(
+        self,
+        outcome: &Result<Detailed, DispatchError>,
+        snap: &Snapshot,
+        (policy, versions): (&Policy, &Versions),
+        findings: &[crate::domain::Finding],
+    ) -> Result<(), Failure> {
+        if let (Some(slot), Ok(batch)) = (self.history, outcome) {
+            *slot = Some(history::Evidence::capture(
+                policy, versions, batch, snap, findings,
+            )?);
+        }
+        if let Some(ranges) = self.ranges {
+            *ranges = snap
+                .unicode_ranges(findings)
+                .map_err(|e| (ErrorCode::Scope, e.to_string()))?;
+        }
+        Ok(())
+    }
+}
 fn effective_scope<'a>(
     request: &Request<'_>,
     profile: &config::Profile,
@@ -311,7 +338,7 @@ impl BaselinePlan {
     fn evaluate(
         self,
         evaluation: &mut Evaluation,
-        outcome: Result<Detailed, DispatchError>,
+        outcome: Result<&Detailed, &DispatchError>,
         snap: &Snapshot,
         policy: &Policy,
     ) -> Result<Option<Vec<u8>>, Failure> {
@@ -326,12 +353,12 @@ impl BaselinePlan {
                     evaluation.fail_on,
                     &observations.functions,
                     &observations.hits,
-                    &cognitive,
+                    cognitive,
                 );
                 self.apply(
                     evaluation,
                     snap,
-                    (&observations.functions, &signatures, &cognitive),
+                    (&observations.functions, signatures, cognitive),
                 )
                 .map_err(baseline_failure)
             }

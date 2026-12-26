@@ -1,6 +1,7 @@
 mod git;
 mod positions;
 pub use git::GitScope;
+pub(crate) use git::head;
 mod selection;
 use crate::{
     analyzers::process::{RunError, Runner},

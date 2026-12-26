@@ -195,3 +195,13 @@ The Linux release test suite and the three rule snapshot suites also passed.
   data. Its own Python initially shadowed the analyzer venv and correctly
   produced incomplete. All five previous renderers matched the starting
   binary on clean, violating and incomplete fixtures.
+
+- E2. New tests first failed on the missing history command. The first
+  self-scan found three functions over CCN 10. Separate evidence capture
+  and command handlers restored the gate. All 101 tests, formatting,
+  Clippy, real rules and analyzers, schema checks, repeat self-scans,
+  the 15-case Phase 4 comparison and all seven MCP calls passed.
+  Two full repository records agreed on metric distributions and had
+  zero new, worsened or resolved findings. Fixtures cover policy failures,
+  partial and incompatible scans, commit identity, damaged rows, retention,
+  checkout isolation and deletion. Ordinary checks ignored corrupt history.

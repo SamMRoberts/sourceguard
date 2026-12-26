@@ -8,7 +8,7 @@ use std::{
 };
 use thiserror::Error;
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct Versions {
     pub python: String,
     pub lizard: String,

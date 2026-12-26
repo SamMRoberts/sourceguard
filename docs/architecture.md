@@ -178,3 +178,14 @@ The supervisor cancels at 90 seconds and joins the worker. Existing
 Cancellation is cooperative during in-process work. No new tool starts
 until cleanup finishes. Start separate processes for separate roots.
 The CLI, MCP tools and CI all use application, config and catalog APIs.
+
+## Historical evidence
+
+Only history record requests statistics and fingerprints from the same
+immutable snapshot used to evaluate policy. The application projects
+observations after evaluation, while source is still available for hashing.
+It persists no raw files, matched snippets or signatures. The local SQLite
+history.sqlite3 has its own application ID and tables, separate from the
+observation cache. Normal scans and gates never open history. Storage
+shares ownership, symlink, hard link, database and row size checks with
+the cache. A checksummed write and retention run in one transaction.

@@ -6,6 +6,7 @@ Status: All commands in the table are implemented.
 
 | Command | Purpose | Phase |
 |---|---|---|
+| `sourceguard history --dir DIR record` | [Opt-in historical scans and comparisons](#local-history) | 5 |
 | `sourceguard mcp --root DIR` | [Local read-only stdio tools](coding-agents.md#optional-local-mcp-tools) | 5 |
 | `sourceguard policy` | Show effective JSON settings and verified parent pins | 4 |
 | `sourceguard init` | Write default policy; don't overwrite | 1 |
@@ -208,3 +209,46 @@ SARIF tests, then requests a companion report in the runner's temporary
 directory. The always-run upload retains `sourceguard-sarif` for 14 days.
 A missing file fails the upload. The gate itself propagates failures
 directly. Setup failures before the scanner runs may produce no report.
+
+## Local history
+
+Use an existing private directory (mode 0700, owned by you) outside the
+checkout. Run the commands from the same root or supply --root each time.
+For example, with a new directory and two successful scans
+
+```sh
+store=$(mktemp -d)
+sourceguard history --dir "$store" record --keep 30
+# Change and test the project, then capture a second observation.
+sourceguard history --dir "$store" record --keep 30
+sourceguard history --dir "$store" list
+sourceguard history --dir "$store" compare 1 2
+sourceguard history --dir "$store" show 2
+```
+
+All outputs are JSON. Record runs a fresh all-category scan with the ci
+profile by default. Use --profile NAME or --changed for narrower feedback.
+Record preserves gate exits including 1 for a completed violation.
+Incomplete scans never produce a history row. Use check independently
+as the required gate. Git repositories require a resolvable, stable HEAD.
+The recorded commit gives context for working changes and staged bytes.
+Outside Git the commit is null. Unix timestamps use seconds.
+
+Record prints the saved object with its numeric ID and nested canonical
+report. List returns newest first. Show exports the complete object for
+a specific ID. Compare takes older and newer IDs and shows gate outcomes,
+per-language function counts, sums and maxima including below-threshold
+scores, structural counts and changes in findings. Missing measurements
+remain absent. A comparison exit of 0 indicates comparability only.
+Partial scans, different profiles, policies, releases or analyzer versions
+return incompatible with exit 2. Ambiguous matches can make resolved null.
+The conservative [baseline identities](policy-and-findings.md) also apply
+here, so signature edits or changed cognitive bodies can appear as new.
+
+Each write keeps the most recent 50 records per checkout by default.
+Pass --keep 1 through 1000 on each record to change this. To delete all
+records for the selected checkout, use
+`sourceguard history --dir "$store" delete --all`. IDs are database-wide.
+Deletion does not remove exported reports, backups or other checkouts.
+Keep the database and any exports private. They include paths, symbols,
+policy and finding metadata. Store no credentials in policy names.

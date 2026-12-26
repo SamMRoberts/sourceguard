@@ -138,6 +138,14 @@ pub(super) fn select(
     Ok(files)
 }
 
+pub(crate) fn head(runner: &dyn Runner, root: &Path) -> Result<Option<String>, Error> {
+    if selection::git_root(root)?.is_none() {
+        return Ok(None);
+    }
+    Git { runner, root }
+        .oid(&["rev-parse", "--verify", "HEAD^{commit}"])
+        .map(Some)
+}
 fn valid_oid(value: &str) -> Result<String, Error> {
     if !matches!(value.len(), 40 | 64) || !value.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(Error::Git);

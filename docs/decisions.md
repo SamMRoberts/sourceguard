@@ -216,3 +216,16 @@ the bounded process runner for the
 This keeps the locked dependency graph unchanged. We own negotiation,
 framing and cancellation and must retest against an independent client
 when changing the protocol. Authorization belongs to the launcher.
+
+### E2 — Separate SQLite history
+
+Reuse bundled SQLite with a distinct SGH1 database. Bind records to
+the SHA-256 of the canonical checkout path. Moving or cloning a checkout
+starts a separate series. A reused path denotes the same series, so use
+a different storage directory when repurposing a checkout. Reject a
+changed HEAD during recording. Save effective policy, exact releases,
+selected rule YAML digest, versions, per-language distributions and the
+canonical report. Reuse baseline comparison on disposable copies.
+Only complete full results can establish resolution. Limit records to
+8 MiB each and storage to 64 MiB. A checksum detects damage and cannot
+authenticate an untrusted database. History never authorizes exceptions.
