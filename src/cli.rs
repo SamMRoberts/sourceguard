@@ -30,6 +30,8 @@ pub struct Cli {
 enum Command {
     /// Create a policy without overwriting an existing file.
     Init,
+    /// Show the effective policy and verified parents as JSON.
+    Policy,
     /// Validate the policy and pinned analyzer versions.
     Doctor,
     /// Evaluate selected root-relative paths or the whole repository.
@@ -169,6 +171,7 @@ impl Command {
                 create(runner, &request, &output)
             }
             Command::Init => simple(config::init(&path).map_err(|e| e.to_string())),
+            Command::Policy => rules::policy(&path),
             Command::Doctor => simple(doctor(runner, &path)),
         }
     }

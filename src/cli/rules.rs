@@ -10,6 +10,19 @@ use std::{
     process::ExitCode,
 };
 
+pub(super) fn policy(path: &Path) -> ExitCode {
+    let policy = match config::load(path) {
+        Ok(policy) => policy,
+        Err(e) => return super::simple(Err(e.to_string())),
+    };
+    let mut out = io::stdout().lock();
+    finish(
+        serde_json::to_writer_pretty(&mut out, &policy)
+            .map_err(io::Error::other)
+            .and_then(|_| writeln!(out)),
+    )
+}
+
 pub(super) fn describe(path: &Path, explicit: bool, id: Option<&str>) -> ExitCode {
     let policy = match config::load(path) {
         Err(config::ConfigError::Io(e)) if !explicit && e.kind() == io::ErrorKind::NotFound => {

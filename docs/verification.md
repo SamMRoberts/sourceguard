@@ -152,3 +152,12 @@ The Linux release test suite and the three rule snapshot suites also passed.
   override validation restored the original gate. Formatting, Clippy,
   locked tests, 20 real rule cases, JSON and SARIF schema validation and
   repeated local and CI profile scans passed.
+
+- D2. Tests first failed on unrecognized inheritance, the absent policy
+  command and missing cycle diagnostics. Two independent roots produced
+  identical reports from a three-layer policy. Pin changes, depth, invalid
+  references and rule and profile weakening are covered. All 80 tests,
+  formatting, Clippy, real rule suites, schema checks and repeat self-scans
+  passed. The documented example resolved to CCN 8. Compared with the
+  installed Phase 3 binary, clean, violating, incomplete and approved
+  legacy fixtures produced identical output in all five formats.

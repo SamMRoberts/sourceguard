@@ -156,3 +156,12 @@ a new pin. Assign a new ID if the rule meaning changes. This requires a
 rebuild but keeps repository data out of executable and plugin discovery.
 The original three-rule baseline digest remains stable for existing
 policies. Opt-in rules participate in the approval digest.
+
+### D2 — Single-parent policy inheritance
+
+A local SHA-256 pin gives every shared release an immutable identity.
+One parent prevents competing merge orders. Every inherited setting
+is mandatory and each layer can tighten the preceding minimum. Bounded
+adjacent reads reuse the policy loader. Deployment supplies reviewed
+files before the offline scan. Trust still starts with CI's protected
+entry point. Existing standalone policy files and digests are unchanged.

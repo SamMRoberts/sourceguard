@@ -190,3 +190,47 @@ To migrate, install a scanner with the reviewed release, replace the
 specific pin and any required dependencies, run `rules test`, inspect
 `rules list` and compare full reports. Any policy edit requires a new
 baseline review. No implicit upgrades or network lookups occur.
+
+## Shared policies
+
+Distribute the same reviewed YAML file alongside each repository's policy
+or stage both in a trusted directory outside the candidate. Compute the
+parent pin with `shasum -a 256 org.yml`. It covers the exact file bytes.
+For example, create org.yml with `printf 'version: 1\n' > org.yml` in an
+empty directory. A sourceguard.yml that lowers the CCN maximum to 8 is
+
+```yaml
+version: 1
+extends:
+  file: org.yml
+  sha256: "09bfcc6a14b83e2192b8673677725c84883ee9cd0c70e45c9ec09daa8f2b2847"
+rules:
+  CC001: {max: 8, severity: error}
+```
+
+Run `sourceguard policy` for a JSON view with parent names and pins ordered
+from oldest to nearest, effective settings and the digest used in reports.
+Use `explain CC001` for the effective threshold and remediation. This
+inspection view is separate from the input YAML format.
+
+1. Resolve the oldest v1 document over built-in defaults as usual.
+2. Apply each child in order. Omitted entries inherit. Replace whole
+   named rules only with equal or lower maxima and equal or higher
+   severities. A stricter setting on one axis cannot offset relaxing
+   another. Existing profiles may move fail_on from error to warning.
+   Keep scope, baseline and approval filename identical.
+3. All other settings are protected, including the set of rules and
+   profiles. A child cannot specify exclusions, languages, packs or tools.
+   Conflicts fail before tool discovery, even for unused profiles.
+
+Use one parent per file, eight documents maximum including the leaf,
+each at most 1 MiB. Use adjacent regular .yml or .yaml files with ASCII
+letters, digits, dots, hyphens and underscores. Symlinks, traversal,
+cycles, missing parents and stale or missing pins fail closed. Use
+`config::load` for inheritance. In-memory `parse` has no file context.
+
+Changing an ancestor requires updating pins through the leaf and reviewing
+any baseline again. The original policy digest algorithm binds the entire
+chain through these pins. Protect the leaf, workflow and approvals in CI.
+A user able to replace the trusted entry point could remove inheritance.
+Use `check --config /trusted/sourceguard.yml` with the reviewed chain.

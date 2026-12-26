@@ -75,6 +75,7 @@ src/
   domain.rs            # Metric, Finding, RuleId, Severity, ScanResult
   catalog.rs           # Shared intent, remediation and explanation text
   packs.rs             # Embedded releases, dependencies and ID ownership
+  config/inheritance.rs # Bounded local parent resolution and protected overrides
   config.rs
   default.yml
   scope/               # Filesystem/Git scope and snapshot mapping

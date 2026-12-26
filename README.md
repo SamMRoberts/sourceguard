@@ -12,6 +12,9 @@ Run `sourceguard init --root .` in a new project to create
 [sourceguard.yml](sourceguard.yml) once. See [policy](docs/policy-and-findings.md)
 for the v1 configuration. Use `--config PATH` for an explicit policy path.
 
+Use `sourceguard policy` to inspect effective rules, profiles, exclusions
+and [pinned shared policies](docs/policy-and-findings.md#shared-policies).
+
 ## Install the analyzers before testing
 
 Use Python 3.14.10, npm with Node 20+, and a trusted absolute PATH.

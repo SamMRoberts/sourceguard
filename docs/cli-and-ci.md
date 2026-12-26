@@ -6,6 +6,7 @@ Status: All commands in the table are implemented.
 
 | Command | Purpose | Phase |
 |---|---|---|
+| `sourceguard policy` | Show effective JSON settings and verified parent pins | 4 |
 | `sourceguard init` | Write default policy; don't overwrite | 1 |
 | `sourceguard scan` | Full root scan; findings report | 1 |
 | `sourceguard scan src/file.rs` | Scan explicit in-root path(s) | 1 |
