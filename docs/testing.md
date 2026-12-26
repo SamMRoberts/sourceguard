@@ -13,7 +13,7 @@ regression guarantees before rule packs or analyzer adapters are trusted.
 | Real integration | Pinned Lizard and ast-grep | Known CCN/NLOC/parameters; real YAML rule hits and clean code |
 | Git integration | Temporary initialized repositories | Index vs worktree, renames, deletions, base and shallow refs |
 | End-to-end | Compiled CLI in fixture repo | Exit codes, complete reports, profile consistency, deterministic sorting |
-| CI integration | Linux and macOS jobs | Real-tool availability, workflow annotations, gate fails on violations |
+| CI integration | Ubuntu job (macOS disabled in the matrix) | Real-tool availability, workflow annotations, gate fails on violations |
 
 Mock-only tests cannot substantiate actual analyzer support. Generate golden
 outputs from the pinned tools and commit provenance; do not hand-invent
