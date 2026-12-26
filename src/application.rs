@@ -107,6 +107,11 @@ fn run_scan(
         .profiles
         .get(request.profile)
         .ok_or((ErrorCode::Configuration, "unknown profile".into()))?;
+    let scope = scope.or(match (&profile.scope, request.paths.is_empty()) {
+        (config::Scope::Changed, true) => Some(scope::GitScope::Changed),
+        (config::Scope::Staged, true) => Some(scope::GitScope::Staged),
+        _ => None,
+    });
     let tools = Tools::discover(runner).map_err(tool_failure)?;
     let snap = scope::capture_scoped(runner, request.root, request.paths, &policy, scope)
         .map_err(|e| (ErrorCode::Scope, e.to_string()))?;

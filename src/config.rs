@@ -35,8 +35,10 @@ struct Tool {
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Scope {
+pub enum Scope {
     Repository,
+    Changed,
+    Staged,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -46,8 +48,7 @@ enum Baseline {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Profile {
-    #[serde(rename = "scope")]
-    _scope: Scope,
+    pub scope: Scope,
     pub fail_on: Severity,
     #[serde(rename = "baseline")]
     _baseline: Baseline,
@@ -132,6 +133,9 @@ fn validate_profiles(profiles: &BTreeMap<String, Profile>) -> Result<(), ConfigE
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
         {
             return Err(Invalid("invalid profile name"));
+        }
+        if name == "ci" && !matches!(profile.scope, Scope::Repository) {
+            return Err(Invalid("ci requires repository scope"));
         }
         if !matches!(profile.fail_on, Severity::Warning | Severity::Error) {
             return Err(Invalid("fail_on must be warning or error"));

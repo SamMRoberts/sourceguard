@@ -61,3 +61,10 @@ Choose one scope or explicit paths. Changed scans use whole working files
 including nonignored untracked additions. Staged scans read the index.
 Base scans read committed HEAD blobs since the unique merge base. Fetch
 complete history before base scans. No scan fetches objects or edits Git.
+
+## Enforcement
+
+Run `sourceguard check` for the full CI gate. It evaluates both analyzers
+with the same engine and exit codes as `sourceguard scan --profile ci`.
+Use `--format github` for workflow annotations. Use `scan` for explicit
+paths, categories and Git selectors. See [CI details](docs/cli-and-ci.md).

@@ -40,7 +40,9 @@ profiles:
 Quote YAML enum-like strings when required by the selected YAML implementation.
 Version 1 requires the version field. Omitted sections inherit built-in defaults.
 Rules and profiles replace whole entries by name. Both tools and common plus
-each selected language pack are required. Phase 1 supports repository scope. The
+each selected language pack are required. Profiles select repository, changed or staged scope.
+The ci profile requires repository scope. Explicit scan selectors override
+profile scope. A base reference must be given explicitly on the CLI. The
 baseline defaults to off until Phase 2 introduces baselines. After an approved
 baseline exists, CI may set baseline: enforce. Required tools are enabled by
 default; a category filter or explicit profile may narrow coverage, but the

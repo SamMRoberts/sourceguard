@@ -103,3 +103,10 @@ snapshot path, encoding, size and coverage checks apply to all origins.
 Disable optional locks, lazy fetch, external diffs, text conversion and
 hooks. Use content-aware diff for unstaged edits to avoid false positives
 from metadata-only changes. Fail closed on local clean/process filters.
+
+### B2 — Required profile and annotations
+
+Keep profile scope resolution in the application. The CLI provides a
+restricted check command so a caller cannot accidentally apply a category
+or file selector to the required gate. Keep annotation severity separate
+from the policy decision. Omit byte columns from GitHub annotations.

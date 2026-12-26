@@ -1,6 +1,6 @@
 # CLI, Git scopes and CI/CD integration
 
-Status: Phase 1 commands and Git scopes implemented. Later phases below remain planned.
+Status: Phase 1, Git scopes, check and GitHub output implemented. Later phases below remain planned.
 
 ## CLI surface
 
@@ -30,6 +30,15 @@ or explicit scope selects otherwise. `check` enforces selected profile, defaults
 to CI when unspecified. Both commands use the same policy evaluator and exit
 contract: scan is not silently report-only. Explicit narrower scopes are
 reported, and do not qualify as the full required CI check.
+
+The required `ci` profile always covers the repository. `check` accepts
+profile, root, config and output options. Selectors and category filters
+belong to `scan`. A custom profile may select changed or staged inputs.
+GitHub output starts with the status and effective scope. Annotations
+use inclusive lines, percent-escaped command data and escaped property
+separators. Operational errors generate error annotations and stderr
+diagnostics. The process exit code decides the gate, including when a
+warning fails a stricter profile.
 
 ## Exit contract
 

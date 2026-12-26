@@ -27,7 +27,7 @@ fn rejects_invalid_policies() {
         ("error", "fatal"),
         ("local:", "ci:"),
         ("local:", "'bad name':"),
-        ("repository", "changed"),
+        ("repository", "unknown"),
         ("AP-PY-001: {", "AP-PY-001: {max: 4, "),
         ("rust, python", "rust, rust"),
         ("rust, python", "rust, java"),
@@ -56,4 +56,12 @@ fn rejects_explicit_null_settings() {
             "{field}"
         );
     }
+}
+
+#[test]
+fn required_ci_profile_cannot_narrow_scope() {
+    assert!(
+        parse("version: 1\nprofiles:\n  ci: {scope: changed, fail_on: error, baseline: off}")
+            .is_err()
+    );
 }

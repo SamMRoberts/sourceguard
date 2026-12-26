@@ -33,6 +33,8 @@ enum Command {
     Doctor,
     /// Evaluate selected root-relative paths or the whole repository.
     Scan(Scan),
+    /// Enforce a profile with both engines (defaults to ci).
+    Check(Options),
 }
 #[derive(Args)]
 #[command(group(clap::ArgGroup::new("scope").args(["paths","changed","staged","base"])))]
@@ -47,10 +49,15 @@ struct Scan {
     #[arg(long, value_name = "REF")]
     base: Option<String>,
     paths: Vec<PathBuf>,
-    #[arg(long, default_value = "local")]
-    profile: String,
     #[arg(long, value_enum)]
     only: Option<Only>,
+    #[command(flatten)]
+    options: Options,
+}
+#[derive(Args)]
+struct Options {
+    #[arg(long)]
+    profile: Option<String>,
     #[arg(long, value_enum, default_value = "terminal")]
     format: Format,
     /// Write to a new file instead of stdout.
@@ -66,6 +73,7 @@ enum Only {
 enum Format {
     Terminal,
     Json,
+    Github,
 }
 
 impl Cli {
@@ -81,8 +89,13 @@ impl Cli {
         let root = match resolve(self.root) {
             Ok(path) => path,
             Err(e) => {
-                if let Command::Scan(scan) = self.command {
-                    return scan.finish(ScanResult::incomplete(ErrorCode::Scope, e.to_string()));
+                let options = match self.command {
+                    Command::Scan(scan) => Some(scan.options),
+                    Command::Check(options) => Some(options),
+                    _ => None,
+                };
+                if let Some(options) = options {
+                    return options.finish(ScanResult::incomplete(ErrorCode::Scope, e.to_string()));
                 }
                 eprintln!("{e}");
                 return ExitCode::from(3);
@@ -91,6 +104,16 @@ impl Cli {
         let path = self.config.unwrap_or_else(|| root.join("sourceguard.yml"));
         match self.command {
             Command::Scan(scan) => scan.execute(&runner, &root, &path),
+            Command::Check(options) => {
+                let request = Request {
+                    root: &root,
+                    config: &path,
+                    paths: &[],
+                    profile: options.profile.as_deref().unwrap_or("ci"),
+                    category: Category::All,
+                };
+                options.evaluate(&runner, &request, None)
+            }
             Command::Init => simple(config::init(&path).map_err(|e| e.to_string())),
             Command::Doctor => simple(doctor(&runner, &path)),
         }
@@ -138,7 +161,7 @@ impl Scan {
             root,
             config: path,
             paths: &self.paths,
-            profile: &self.profile,
+            profile: self.options.profile.as_deref().unwrap_or("local"),
             category,
         };
         let mode = if self.changed {
@@ -148,7 +171,17 @@ impl Scan {
         } else {
             self.base.as_deref().map(scope::GitScope::Base)
         };
-        let result = application::scan_scoped(runner, &request, mode);
+        self.options.evaluate(runner, &request, mode)
+    }
+}
+impl Options {
+    fn evaluate(
+        &self,
+        runner: &Process,
+        request: &Request<'_>,
+        mode: Option<scope::GitScope<'_>>,
+    ) -> ExitCode {
+        let result = application::scan_scoped(runner, request, mode);
         if runner.interrupted() {
             return self.finish(ScanResult::incomplete(
                 ErrorCode::Interrupted,
@@ -157,7 +190,7 @@ impl Scan {
         }
         self.finish(result)
     }
-    fn finish(self, result: ScanResult) -> ExitCode {
+    fn finish(&self, result: ScanResult) -> ExitCode {
         for error in &result.errors {
             eprintln!("{}", error.message.escape_debug())
         }
@@ -174,6 +207,7 @@ impl Scan {
         };
         match self.format {
             Format::Terminal => report::terminal(result, &mut out)?,
+            Format::Github => report::github(result, &mut out)?,
             Format::Json => report::json(result, &mut out)?,
         }
         out.flush()

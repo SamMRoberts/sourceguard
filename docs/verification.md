@@ -75,3 +75,8 @@ The Linux release test suite and the three rule snapshot suites also passed.
   inputs on the B1 worktree. Repeated JSON agreed within each scope.
   Findings for shared paths and the policy digest agreed across scopes.
   These measurements are observations, not a guarantee.
+
+- B2. Tests initially failed on the missing check subcommand and profile
+  scopes. CLI tests compare scan and check JSON, verify warning gates,
+  annotation escaping and failures for missing tools and rejected inputs.
+  Git fixtures exercise profile defaults and explicit overrides.

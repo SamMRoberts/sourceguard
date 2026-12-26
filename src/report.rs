@@ -58,3 +58,56 @@ fn finding_line(item: &crate::domain::Finding, mut out: impl Write) -> io::Resul
 fn label(value: &impl serde::Serialize) -> io::Result<String> {
     Ok(serde_json::to_string(value)?.trim_matches('"').to_string())
 }
+
+pub fn github(report: &ScanResult, mut out: impl Write) -> io::Result<()> {
+    use crate::domain::Severity;
+    header(report, &mut out)?;
+    for item in &report.findings {
+        let level = match item.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+            Severity::Info | Severity::Off => "notice",
+        };
+        writeln!(
+            out,
+            "::{level} file={},line={},endLine={},title={}::{}",
+            escape(&item.path, true),
+            item.range.start_line,
+            item.range.end_line,
+            label(&item.rule_id)?,
+            escape(&item.message, false)
+        )?;
+    }
+    for error in &report.errors {
+        writeln!(
+            out,
+            "::error title={}::{}",
+            label(&error.code)?,
+            escape(&error.message, false)
+        )?;
+    }
+    Ok(())
+}
+
+fn escape(text: &str, property: bool) -> String {
+    let mut encoded = String::new();
+    for c in text.chars() {
+        if c.is_control() || c == '%' || (property && matches!(c, ',' | ':')) {
+            encoded.push_str(&format!("%{:02X}", c as u32));
+        } else {
+            encoded.push(c);
+        }
+    }
+    encoded
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn command_data_cannot_start_a_second_annotation() {
+        assert_eq!(
+            super::escape("x%0A\r\n::warning::\u{1b}", false),
+            "x%250A%0D%0A::warning::%1B"
+        );
+    }
+}

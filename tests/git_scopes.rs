@@ -214,3 +214,17 @@ fn staged_and_committed_symlinks_cannot_substitute_external_bytes() {
         "scope"
     );
 }
+
+#[test]
+fn choose_profile_scope_or_override_with_scan_selectors() {
+    let root = repo();
+    let d = root.path();
+    fs::write(d.join("sourceguard.yml"),"version: 1\nprofiles:\n  local: {scope: staged, fail_on: warning, baseline: off}\n  edit: {scope: changed, fail_on: error, baseline: off}").unwrap();
+    fs::write(d.join("x.rs"), "fn f(){ x.unwrap(); }").unwrap();
+    git(d, &["add", "x.rs"]);
+    fs::write(d.join("x.rs"), "fn f(){}").unwrap();
+    assert_eq!(scan(d, &[], 1)["scope"]["kind"], "staged");
+    assert_eq!(scan(d, &["--profile=edit"], 0)["scope"]["kind"], "changed");
+    assert_eq!(scan(d, &["--changed"], 0)["scope"]["kind"], "changed");
+    assert_eq!(scan(d, &["x.rs"], 0)["scope"]["kind"], "explicit");
+}
