@@ -20,3 +20,9 @@ features with warnings denied, and locked tests across all targets and features.
   matcher missed empty blocks. All three rule suites now pass with committed
   snapshots. Rust gates include live hits and clean scans, UTF-8 normalization,
   empty files, suppression and malformed report rejection.
+- A6. Missing scope and dispatcher APIs failed first. A race test exposed
+  silent acceptance of a vanished input. Rust gates cover that regression,
+  Git ignored/tracked/deleted files, explicit coverage, symlinks, invalid
+  names, and both real tools observing the original bytes after a rewrite.
+  macOS rejects creating invalid UTF-8 filenames, so test the Git byte
+  boundary everywhere and the invalid directory entry on Linux.

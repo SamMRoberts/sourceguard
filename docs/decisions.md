@@ -80,3 +80,17 @@ Embed reviewed YAML and pass it as inline rules with a private empty
 configuration. Rule IDs are already canonical. Require the pinned entity
 trace, since JSON matches alone give no evidence on clean files. Treat
 trace changes as incompatible until the adapter is reviewed.
+
+## A6 — single snapshot
+
+Use NUL-delimited Git ls-files for the working tree, removing recorded
+deletions separately so disappearing selected paths fail. Outside Git use
+descriptor-relative directory walks. Open each component without following
+links and compare file identity, size and change timestamps after copying.
+Stage UTF-8 under synthetic basenames with original extensions in a private
+directory. Keep a bounded reference copy and verify read-only files before
+and after dispatch. No atomic filesystem transaction is assumed.
+
+Bound enumeration to 100,000 entries and selection to 10,000 files, 2 MiB
+each and 64 MiB total, with sequential batches of 256. This leaves headroom
+over this repository while bounding argv, memory and subprocess concurrency.

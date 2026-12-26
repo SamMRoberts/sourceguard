@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Status: A1–A5 implemented. See [verification](verification.md). Follow tasks
+Status: A1–A6 implemented. See [verification](verification.md). Follow tasks
 in order, delivering one reviewed acceptance-tested increment at a time. P0 is
 the functional MVP across Phases 1–3; P1 hardening/extensibility follows, then P2.
 Do not begin later phases merely because earlier work is difficult.

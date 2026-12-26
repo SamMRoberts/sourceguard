@@ -142,3 +142,13 @@ run sourceguard check --profile ci and report remaining warnings and failures.
 
 The CLI works with any agent that can execute commands. MCP is a later optional
 adapter around the same read-only scan engine, not a second implementation.
+
+### Phase 1 scope details
+
+Paths are root-relative. Traversal, absolute selectors, selected symlinks,
+non-UTF-8 paths or source, NUL source and failed reads are errors. Git
+enumeration uses tracked plus nonignored untracked paths, without recursive
+submodules. Outside Git the filesystem is enumerated without following links.
+Policy exclusions apply to paths in both modes. Category selection limits
+dispatch and is preserved in observations. Empty files and unconfigured
+languages have separate counts. See ADR A6 for bounds.
