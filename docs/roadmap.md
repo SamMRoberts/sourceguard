@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Status: A1–A6 implemented. See [verification](verification.md). Follow tasks
+Status: A1–A7 implemented. See [verification](verification.md). Follow tasks
 in order, delivering one reviewed acceptance-tested increment at a time. P0 is
 the functional MVP across Phases 1–3; P1 hardening/extensibility follows, then P2.
 Do not begin later phases merely because earlier work is difficult.
@@ -65,7 +65,7 @@ coverage/reliability. Do not replace the required Lizard/ast-grep adapters.
 | E2 | Historical quality trends | Explicit local/CI artifacts; comparable policy/tool version context |
 | E3 | Organization reports | Aggregate without uploading source; optional, no SaaS dependency |
 
-## Initial Codex goal suggestion
+## Original Phase 1 delivery guidance
 
 Start with A1 alone, then proceed A2–A7 individually using their acceptance
 criteria. Require failing behavioral tests before implementation, rerun all

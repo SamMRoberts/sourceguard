@@ -70,3 +70,34 @@ fn empty_and_suppressed_are_distinct() {
     std::fs::write(file, concat!("// ast-grep", "-ignore\nfn f(){x.unwrap();}")).unwrap();
     assert!(ast_grep::analyze(&runner, &tools, dir.path(), &["input.rs"]).is_err());
 }
+
+#[test]
+fn zero_exit_without_coverage_or_crash_is_incomplete() {
+    use sourceguard::analyzers::process::{RunError, Runner};
+    use std::{
+        os::unix::process::ExitStatusExt,
+        process::{ExitStatus, Output},
+    };
+    struct Broken(i32);
+    impl Runner for Broken {
+        fn run(&self, _: &Path, _: &[&str], _: &Path) -> Result<Output, RunError> {
+            Ok(Output {
+                stdout: b"[]".to_vec(),
+                stderr: vec![],
+                status: ExitStatus::from_raw(self.0),
+            })
+        }
+    }
+    let tools = Tools::discover(&Process::default()).unwrap();
+    for code in [0, 9, 256] {
+        assert!(
+            ast_grep::analyze(
+                &Broken(code),
+                &tools,
+                Path::new("tests/fixtures/metrics"),
+                &["sample.py"]
+            )
+            .is_err()
+        );
+    }
+}

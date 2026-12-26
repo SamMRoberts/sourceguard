@@ -6,7 +6,6 @@ use crate::{
 };
 use rustix::fs::{Mode, OFlags, openat};
 pub use selection::git_root;
-use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     fs::{self, File, Metadata},
@@ -35,14 +34,7 @@ pub enum ScopeError {
 }
 use ScopeError as Error;
 
-#[derive(Default, Debug, Clone, Serialize, Deserialize)]
-pub struct Coverage {
-    pub eligible: usize,
-    pub excluded: usize,
-    pub unknown: usize,
-    pub empty_files: usize,
-    pub not_configured: usize,
-}
+pub use crate::domain::Coverage;
 pub struct Snapshot {
     dir: tempfile::TempDir,
     pub coverage: Coverage,
@@ -126,6 +118,11 @@ fn extension<'a>(path: &'a str, policy: &Policy, coverage: &mut Coverage) -> Opt
     if !policy.languages.contains(&language) {
         coverage.not_configured += 1;
         return None;
+    }
+    match language {
+        Language::Rust => coverage.rust += 1,
+        Language::Python => coverage.python += 1,
+        Language::Typescript => coverage.typescript += 1,
     }
     Some(ext)
 }

@@ -70,38 +70,27 @@ required CI check must run both.
 
 ## Canonical report (version 1)
 
-JSON represents a structured result, not terminal output. Proposed example
-(synthetic; illustrative, not a measured finding):
+The [v1 schema](report-v1.schema.json) is generated from the result types.
+Compare it with `cargo run --locked --example schema`. The schema regression
+test checks that it stays synchronized. Consumers reject unsupported versions.
+Optional additions are compatible within v1.
 
-```json
-{
-  "schema_version": 1,
-  "status": "policy_failed",
-  "scope": {"kind": "changed", "files_selected": 4},
-  "policy_digest": "sha256:<hex>",
-  "analyzers": [
-    {"id": "lizard", "version": "<pinned>", "status": "complete"},
-    {"id": "ast-grep", "version": "<pinned>", "status": "complete"}
-  ],
-  "coverage": {"eligible": 4, "processed": 4, "excluded": 0, "unknown": 0},
-  "findings": [
-    {
-      "rule_id": "CC001",
-      "analyzer": "lizard",
-      "severity": "error",
-      "path": "src/cluster.rs",
-      "range": {"start_line": 84, "end_line": 162},
-      "symbol": "create_cluster",
-      "message": "Cyclomatic complexity 18 exceeds 10.",
-      "metric": {"name": "ccn", "actual": 18, "maximum": 10},
-      "baseline_state": "not_evaluated",
-      "guidance": "Split independent responsibilities and simplify control flow.",
-      "acceptance": "CCN <= 10; preserve behavior and passing tests."
-    }
-  ],
-  "errors": []
-}
-```
+A complete report records repository or explicit scope, category, selected
+profile and gate, the SHA-256 digest of built-in defaults, a NUL separator
+and policy file bytes, excluded globs, rule packs and disabled IDs. The
+profile is separate from the digest. The scope's empty flag distinguishes
+zero eligible inputs. Coverage counts files by language and reports unknown,
+unconfigured, excluded and zero-byte files separately.
+
+Each engine reports its verified version, applicable count, submitted count
+and evidence. A limited scan labels the other engine `not_selected`.
+Both tools are version-checked. Disabled rules affect evaluation, so the
+engine may still receive files with no applicable active rules. Its status
+then reads `not_applicable`. Submitted files without function rows are
+not proof of Lizard coverage. A failed dispatch discards partial findings
+and marks selected engines incomplete with unknown submission counts.
+Early failures can omit unavailable provenance. Errors use stable codes
+with separate messages. All findings use `baseline_state: not_evaluated`.
 
 Paths are normalized repo-relative UTF-8, with slash separators. If paths cannot
 be represented faithfully, report an explicit input error rather than alias
@@ -116,9 +105,7 @@ errors can use an incomplete result with typed error codes when output format is
 known. Stable ordering uses path/range/rule/symbol plus deterministic tie breakers.
 Don't include volatile execution time in the stable results payload; separate
 operational diagnostics/telemetry (local only). Findings contain no raw source
-or unescaped analyzer terminal output by default. Define JSON Schema and version
-migration tests during implementation. Additive optional fields are compatible;
-breaking changes increment schema version.
+or unescaped analyzer terminal output by default. Breaking changes increment the schema version.
 
 ## Baseline comparison (Phase 2)
 

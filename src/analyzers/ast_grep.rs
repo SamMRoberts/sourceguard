@@ -12,14 +12,7 @@ const RULES: &str = concat!(
 );
 type Inputs = BTreeMap<String, String>;
 
-#[derive(Debug)]
-pub struct Hit {
-    pub file: String,
-    pub rule_id: RuleId,
-    pub range: Range,
-    pub message: String,
-    pub severity: Severity,
-}
+pub use crate::domain::Hit;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Raw {

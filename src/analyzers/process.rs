@@ -60,30 +60,25 @@ impl Process {
         self.cancelled.load(Ordering::Relaxed)
     }
 
+    fn check_deadline(&self, start: Instant) -> Result<(), RunError> {
+        if self.interrupted() {
+            return Err(RunError::Interrupted);
+        }
+        if start.elapsed() >= self.limits.timeout {
+            return Err(RunError::Timeout);
+        }
+        Ok(())
+    }
+
     fn collect(&self, child: &mut Child) -> Result<Output, RunError> {
         let start = Instant::now();
-        let mut out = child
-            .stdout
-            .take()
-            .ok_or(io::Error::other("missing stdout"))?;
-        let mut err = child
-            .stderr
-            .take()
-            .ok_or(io::Error::other("missing stderr"))?;
-        fcntl_setfl(&out, OFlags::NONBLOCK).map_err(io::Error::from)?;
-        fcntl_setfl(&err, OFlags::NONBLOCK).map_err(io::Error::from)?;
+        let (mut out, mut err) = pipes(child)?;
         let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
         loop {
-            if self.interrupted() {
-                return Err(RunError::Interrupted);
-            }
-            if start.elapsed() >= self.limits.timeout {
-                return Err(RunError::Timeout);
-            }
+            self.check_deadline(start)?;
             let a = read_chunk(&mut out, &mut stdout, self.limits.bytes)?;
             let b = read_chunk(&mut err, &mut stderr, self.limits.bytes)?;
-            if a == Some(0)
-                && b == Some(0)
+            if (a, b) == (Some(0), Some(0))
                 && let Some(status) = child.try_wait()?
             {
                 return Ok(Output {
@@ -97,6 +92,20 @@ impl Process {
             }
         }
     }
+}
+
+fn pipes(child: &mut Child) -> io::Result<(std::process::ChildStdout, std::process::ChildStderr)> {
+    let out = child
+        .stdout
+        .take()
+        .ok_or(io::Error::other("missing stdout"))?;
+    let err = child
+        .stderr
+        .take()
+        .ok_or(io::Error::other("missing stderr"))?;
+    fcntl_setfl(&out, OFlags::NONBLOCK).map_err(io::Error::from)?;
+    fcntl_setfl(&err, OFlags::NONBLOCK).map_err(io::Error::from)?;
+    Ok((out, err))
 }
 
 // Read at most one chunk per pipe per turn so a noisy stream cannot starve
@@ -138,6 +147,9 @@ impl Runner for Process {
     fn run(&self, program: &Path, args: &[&str], cwd: &Path) -> Result<Output, RunError> {
         if self.interrupted() {
             return Err(RunError::Interrupted);
+        }
+        if !program.is_absolute() || !program.metadata()?.is_file() {
+            return Err(io::Error::other("expected absolute executable file").into());
         }
         let mut child = Command::new(program)
             .args(args)

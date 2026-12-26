@@ -30,3 +30,21 @@ cargo run --locked -- doctor
 
 The [manifest](tools/versions.json) records exact versions. Only
 the platform-specific executable is used, without npm lifecycle scripts.
+
+## Scan
+
+```sh
+sourceguard scan
+sourceguard scan src tests --only complexity
+sourceguard scan --only antipatterns --format json
+sourceguard scan --profile ci --format json --output report.json
+```
+
+Both profiles evaluate repository scope by default. Explicit paths are
+relative to the root. An output file must be new. Exit 0 means a complete
+scan with no gating findings, 1 means a policy failure, 2 means invalid
+arguments, policy or tools, and 3 means an operational failure. Interrupts
+return 130 when handled. Check scope and coverage before relying on a pass.
+See the [report schema](docs/report-v1.schema.json), [capability matrix](docs/analyzers.md)
+and [verification notes](docs/verification.md). Run `ast-grep test -c sgconfig.yml`
+alongside the Rust checks. Phase 1 has no changed/staged modes or baselines.

@@ -1,6 +1,6 @@
 # Architecture and system boundaries
 
-Status: proposed v0.1 design. See [roadmap](roadmap.md) for delivery order and
+Status: Phase 1 implemented for v0.1. See [roadmap](roadmap.md) for delivery order and
 [decisions](decisions.md) for rationale. The initial deliverable is a CLI, not a
 service or a GUI.
 
@@ -21,7 +21,7 @@ ast-grep matches syntax. Both remain required in the default full scan.
 |---|---|
 | Build/runtime | Stable Rust, Cargo, committed Cargo.lock; declare and test MSRV |
 | CLI | Clap derive |
-| Configuration | Serde and a maintained YAML implementation (evaluate serde_yaml alternatives; reject duplicate/unknown keys) |
+| Configuration | Serde and serde-saphyr with duplicate and unknown key rejection |
 | Output | serde_json; dedicated CSV parser for analyzer exchange, SARIF serializer later |
 | Processes | std::process with bounded worker pool; capture streams concurrently, enforce timeout |
 | Parallelism | Bounded subprocess workers initially; Rayon only if profiling justifies CPU-parallel work |
@@ -31,7 +31,7 @@ ast-grep matches syntax. Both remain required in the default full scan.
 | Tests | Cargo unit/integration tests, fixture repositories, real pinned analyzer tests |
 | Packaging | GitHub Releases, Homebrew, Cargo; document install and analyzer prerequisites |
 | Future cache | SQLite only after measured need, Phase 4 |
-| License | Proposed MIT for SourceGuard; preserve dependency notices |
+| License | MIT for SourceGuard; preserve dependency notices |
 
 Initial supported platforms: macOS (Apple Silicon) and Linux x86_64; Windows is
 not advertised until tested. Rust, Python and TypeScript are the initial rule-pack
@@ -59,7 +59,7 @@ flowchart TD
   R --> E[Exit status]
 ```
 
-## Proposed initial layout
+## Phase 1 layout and planned extensions
 
 ```text
 Cargo.toml
@@ -69,28 +69,28 @@ docs/
 src/
   main.rs
   lib.rs
-  cli/
-  application/
-  domain/              # Metric, Finding, RuleId, Severity, ScanResult
-  config/
+  cli.rs
+  application.rs
+  domain.rs            # Metric, Finding, RuleId, Severity, ScanResult
+  config.rs
+  default.yml
   scope/               # Filesystem/Git scope and snapshot mapping
   analyzers/
     mod.rs
     lizard.rs
     ast_grep.rs
     process.rs
-  policy/
-  baseline/            # Phase 2
-  report/
+  policy.rs
+  report.rs
 rules/
-  common/              # Common rule concepts, implemented per language
   rust/
   python/
   typescript/
 rule-tests/
+tools/                 # Tool versions and installer locks
 tests/
   fixtures/
-  integration/
+  golden/
 .github/workflows/
 sourceguard.yml        # Versioned repository policy
 sgconfig.yml           # ast-grep configuration when bundled rule tests need it
@@ -127,7 +127,8 @@ trait ScopeResolver {
 }
 ```
 
-A process runner is separately injectable for timeout, version, malformed output
+Phase 1 uses functions over a shared snapshot and typed observations.
+The process runner is separately injectable for timeout, version, malformed output
 and error tests. Avoid interfaces for trivial pure functions. Store observations
 only for the current scan; no persistence dependency for core functionality.
 

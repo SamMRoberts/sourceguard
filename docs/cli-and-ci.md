@@ -1,6 +1,6 @@
 # CLI, Git scopes and CI/CD integration
 
-Status: proposed command contract. Commands are delivered incrementally.
+Status: Phase 1 commands implemented. Later phases below remain planned.
 
 ## CLI surface
 
@@ -152,3 +152,11 @@ submodules. Outside Git the filesystem is enumerated without following links.
 Policy exclusions apply to paths in both modes. Category selection limits
 dispatch and is preserved in observations. Empty files and unconfigured
 languages have separate counts. See ADR A6 for bounds.
+
+The v1 scan defaults to `--profile local --format terminal`. Both initial
+profiles use repository scope. A scan checks both versions even when only
+one category is dispatched. Relative explicit config and output destinations
+resolve from the caller's working directory. Output files use exclusive
+creation. Argument parsing errors use Clap stderr and exit 2 before a
+report exists. After parsing, JSON produces one document including scan
+errors unless the destination itself fails.

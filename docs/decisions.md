@@ -1,7 +1,6 @@
 # Architecture decision record
 
-Proposed ADRs, accepted as implementation defaults when this starter plan is
-adopted. Changes should document context, alternatives, decision, tradeoffs,
+These ADRs define implementation defaults. Changes should document context, alternatives, decision, tradeoffs,
 and migration/compatibility effect. Don't silently change an accepted contract.
 
 | ADR | Decision | Rationale and consequence |
@@ -15,20 +14,11 @@ and migration/compatibility effect. Don't silently change an accepted contract.
 | 007 | Local-first deterministic reports; no LLM services | Identical engine in CI/local; static remediation is less contextual but predictable |
 | 008 | Approved baseline only after core scanning | Prevent regressions without forcing all legacy debt fixes; identity matching conservative |
 | 009 | Trusted CI policy separate from candidate source | Prevent trivial bypass via policy edits; requires governance and protected workflow |
-| 010 | Proposed MIT license, FOSS-only dependency selection | Permissive distribution model; verify licenses before adopting dependencies |
+| 010 | MIT license, FOSS-only dependency selection | Permissive distribution model; verify licenses before adopting dependencies |
 | 011 | Defer cache, additional analyzers, MCP and UI | Core enforcement reliability first; avoid speculative infrastructure |
 
-## Open decisions before/within Phase 1
+## Deferred decisions
 
-- Confirm SourceGuard license (MIT proposed, Apache-2.0 also viable); do not add
-  a license claiming ownership or invent copyright holder.
-- Select exact compatible Rust MSRV, Python version, Lizard and ast-grep pins and
-  maintained YAML crate after real spike; document evidence in ADR updates.
-- Confirm target language and platform support from real fixtures; don't market
-  unsupported languages. Proposed initial set is Rust, Python, TypeScript.
-- Select exact machine-exchange format after validating metrics/positions and
-  failure codes for the pinned Lizard version. Prefer CSV; XML/API adapter fallback.
-- Define process time/output/file-count defaults based on measurements.
 - Select verified distribution strategy and CI policy protection based on
   repository ownership and GitHub settings.
 - Name availability, package registry and trademark status are not verified.
@@ -94,3 +84,12 @@ and after dispatch. No atomic filesystem transaction is assumed.
 Bound enumeration to 100,000 entries and selection to 10,000 files, 2 MiB
 each and 64 MiB total, with sequential batches of 256. This leaves headroom
 over this repository while bounding argv, memory and subprocess concurrency.
+
+## A7 — canonical report
+
+Generate JSON Schema with schemars (MIT) and digest policy bytes with sha2
+(MIT or Apache-2.0). The canonical result owns sorted findings and status.
+Use trusted catalog messages for presentation and escape terminal paths.
+A failed dispatch cannot establish complete coverage, so retain known scope
+and versions but discard intermediate observations. New output destinations
+use exclusive creation. CLI exit mapping applies after report writes.

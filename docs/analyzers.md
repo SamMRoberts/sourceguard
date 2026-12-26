@@ -1,6 +1,6 @@
 # Analyzer adapters and rule coverage
 
-Status: proposed. Required engines: [Lizard](https://github.com/terryyin/lizard)
+Status: Phase 1 adapters implemented. Required engines: [Lizard](https://github.com/terryyin/lizard)
 and [ast-grep](https://github.com/ast-grep/ast-grep), both MIT licensed.
 Upstream references: [Lizard CLI](https://github.com/terryyin/lizard/blob/master/docs/cli.rst),
 [ast-grep scan](https://ast-grep.github.io/reference/cli/scan.html),
@@ -8,9 +8,7 @@ Upstream references: [Lizard CLI](https://github.com/terryyin/lizard/blob/master
 
 ## Toolchain contract
 
-Maintain a checked-in toolchain manifest with exact tested versions and releases
-or checksums. Select real versions during Phase 1 after compatibility spikes;
-do not invent version pins. SourceGuard must detect missing/incompatible tools
+The checked-in manifest and package locks pin tested releases and hashes. SourceGuard must detect missing/incompatible tools
 and report install guidance. Never download tools during a scan. A documented
 bootstrap/install step may fetch pinned binaries/packages. Lizard is installed
 in an isolated Python environment; do not rely on arbitrary global packages.

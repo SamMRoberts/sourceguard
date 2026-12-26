@@ -79,6 +79,7 @@ struct Document {
 }
 
 pub struct Policy {
+    pub digest: String,
     pub languages: Vec<Language>,
     pub rules: BTreeMap<RuleId, Rule>,
     pub profiles: BTreeMap<String, Profile>,
@@ -156,14 +157,21 @@ fn decode(text: &str) -> Result<Document, ConfigError> {
 }
 pub fn parse(text: &str) -> Result<Policy, ConfigError> {
     let doc = decode(text)?;
+    validate_header(&doc)?;
+    resolve(doc, text)
+}
+fn validate_header(doc: &Document) -> Result<(), ConfigError> {
     if doc.version != 1 {
         return Err(Invalid("expected version 1"));
     }
-    if let Some(tools) = doc.analyzers
+    if let Some(tools) = &doc.analyzers
         && (tools.len() != 2 || tools.values().any(|tool| !tool.enabled))
     {
         return Err(Invalid("both analyzers are required"));
     }
+    Ok(())
+}
+fn resolve(doc: Document, text: &str) -> Result<Policy, ConfigError> {
     let defaults = decode(DEFAULT)?;
     let languages = doc.languages.or(defaults.languages).unwrap_or_default();
     let rule_packs = doc.rule_packs.or(defaults.rule_packs).unwrap_or_default();
@@ -180,7 +188,17 @@ pub fn parse(text: &str) -> Result<Policy, ConfigError> {
     profiles.extend(doc.profiles.unwrap_or_default());
     validate_profiles(&profiles)?;
     let exclude = doc.exclude.or(defaults.exclude).unwrap_or_default();
+    use sha2::{Digest, Sha256};
+    let hash = Sha256::new()
+        .chain_update(DEFAULT)
+        .chain_update([0])
+        .chain_update(text)
+        .finalize();
     Ok(Policy {
+        digest: format!(
+            "sha256:{}",
+            hash.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        ),
         languages,
         rules,
         profiles,
@@ -191,9 +209,15 @@ pub fn parse(text: &str) -> Result<Policy, ConfigError> {
 }
 pub fn load(path: &Path) -> Result<Policy, ConfigError> {
     let mut text = String::new();
-    File::open(path)?
-        .take(1_048_577)
-        .read_to_string(&mut text)?;
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = File::options()
+        .read(true)
+        .custom_flags((rustix::fs::OFlags::NONBLOCK | rustix::fs::OFlags::NOFOLLOW).bits() as i32)
+        .open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(Invalid("expected regular policy file"));
+    }
+    file.take(1_048_577).read_to_string(&mut text)?;
     if text.len() > 1_048_576 {
         return Err(Invalid("policy exceeds 1 MiB"));
     }

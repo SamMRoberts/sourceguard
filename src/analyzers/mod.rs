@@ -66,30 +66,35 @@ impl Tools {
         }
         let versions: Versions = serde_json::from_str(include_str!("../../tools/versions.json"))
             .map_err(|_| ToolError::Manifest)?;
-        verify(
-            runner.run(&python, &["-I", "--version"], cwd.path())?,
-            "Python",
-            &format!("Python {}", versions.python),
-        )?;
-        verify(
-            runner.run(
-                &python,
-                &["-I", "-B", "-m", "lizard", "--version"],
-                cwd.path(),
-            )?,
-            "Lizard",
-            &versions.lizard,
-        )?;
-        verify(
-            runner.run(&ast_grep, &["--version"], cwd.path())?,
-            "ast-grep",
-            &format!("ast-grep {}", versions.ast_grep),
-        )?;
-        Ok(Self {
+        let tools = Self {
             python,
             ast_grep,
             versions,
-        })
+        };
+        tools.verify_versions(runner, cwd.path())?;
+        Ok(tools)
+    }
+    fn verify_versions(&self, runner: &dyn Runner, cwd: &Path) -> Result<(), ToolError> {
+        verify(
+            runner.run(&self.python, &["-I", "--version"], cwd)?,
+            "Python",
+            &format!("Python {}", self.versions.python),
+        )?;
+        verify(
+            runner.run(
+                &self.python,
+                &["-I", "-B", "-m", "lizard", "--version"],
+                cwd,
+            )?,
+            "Lizard",
+            &self.versions.lizard,
+        )?;
+        verify(
+            runner.run(&self.ast_grep, &["--version"], cwd)?,
+            "ast-grep",
+            &format!("ast-grep {}", self.versions.ast_grep),
+        )?;
+        Ok(())
     }
 }
 pub mod lizard;

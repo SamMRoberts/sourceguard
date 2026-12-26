@@ -28,3 +28,6 @@ jobs:
       - run: cargo clippy --all-targets --all-features -- -D warnings
       - run: cargo test --all-targets --all-features --locked
       - run: ast-grep test -c sgconfig.yml
+      - run: cargo build --locked
+      - run: target/debug/sourceguard scan --profile local
+      - run: target/debug/sourceguard scan --profile ci

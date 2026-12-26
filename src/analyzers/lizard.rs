@@ -2,16 +2,7 @@ use super::{AnalysisError as Error, Runner, Tools, checked, source};
 use crate::domain::Range;
 use std::{collections::BTreeMap, path::Path};
 
-#[derive(Debug, PartialEq, Eq)]
-pub struct Function {
-    pub file: String,
-    pub symbol: String,
-    pub range: Range,
-    pub nloc: u32,
-    pub ccn: u32,
-    pub parameters: u32,
-}
-
+pub use crate::domain::Function;
 pub fn analyze(
     runner: &dyn Runner,
     tools: &Tools,

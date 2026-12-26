@@ -26,3 +26,36 @@ features with warnings denied, and locked tests across all targets and features.
   names, and both real tools observing the original bytes after a rewrite.
   macOS rejects creating invalid UTF-8 filenames, so test the Git byte
   boundary everywhere and the invalid directory entry on Linux.
+- A7. Scan tests first failed with an unknown command and absent schema.
+  Additional red tests caught missing failure provenance and a platform
+  where a missing program returned 127 instead of a spawn error. Executable
+  validation now happens before spawn. The first self-scan flagged four
+  functions over CCN 10. Refactoring separated process setup, version
+  checks, policy validation and report formatting without changing limits.
+
+## Phase 1 exit gate
+
+Built and installed with `cargo install --locked --path . --root <private-dir>`
+on native macOS arm64 and in a local Docker Linux x86_64 environment
+(Debian bookworm under emulation). Rust 1.100.1, CPython 3.14.10,
+Lizard 1.26.2 and ast-grep 0.51.4 were used. Both installations passed
+the following checks with JSON output.
+
+1. Copy tests/fixtures/metrics into a temporary root (3 files, 249 bytes).
+   Use a version 1 policy with defaults. Expect exit 0 and no findings.
+2. Set CC001 maximum to 1 with severity error in the fixture policy.
+   Expect exit 1, one finding per file in path order and identical JSON
+   bytes on a second run.
+3. Replace sample.rs in that copy with a function preceded by a Rust
+   comment containing the ast-grep suppression marker. Expect incomplete
+   with exit 3 despite the other files exceeding their thresholds.
+
+| Local platform | Clean elapsed | Repeated failure elapsed | Incomplete elapsed | Peak child RSS |
+|---|---:|---:|---:|---:|
+| macOS arm64 | 0.591 s | 0.385 / 0.391 s | 0.379 s | 36,028,416 bytes |
+| Linux x86_64 | 0.700 s | 0.721 / 0.704 s | 0.575 s | 32,236 KiB |
+
+Single local observations using a monotonic clock and the high-water
+mark from Python getrusage(RUSAGE_CHILDREN) across the runs. RSS is not
+a sum of concurrent processes. No performance guarantee is implied.
+The Linux release test suite and the three rule snapshot suites also passed.
