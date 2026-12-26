@@ -172,3 +172,9 @@ properties. Operational failures include toolExecutionNotifications.
 Improved and worsened baseline states map to SARIF updated, with original
 states in the result properties. Retain the file as an ordinary artifact.
 Code scanning permissions and external analysis services are unnecessary.
+
+The quality workflow pins the B4 scanner, runs its exit, baseline and
+SARIF tests, then requests a companion report in the runner's temporary
+directory. The always-run upload retains `sourceguard-sarif` for 14 days.
+A missing file fails the upload. The gate itself propagates failures
+directly. Setup failures before the scanner runs may produce no report.

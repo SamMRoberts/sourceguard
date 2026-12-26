@@ -100,3 +100,14 @@ The Linux release test suite and the three rule snapshot suites also passed.
   output. Release verification initially failed on the absent packager.
   The first Linux packaging fixture also omitted AGENTS.md. Include the
   complete packaging inputs when testing from an isolated copy.
+  All 61 Rust tests, formatting, Clippy, 15 rule cases and repository
+  gates passed. JSON and SARIF validation covered real reports including
+  incomplete and policy-failed SARIF runs. Local macOS arm64 and Linux
+  x86_64 each produced byte-identical archives across two independent
+  builds. Both extracted binaries passed the Phase 1 fixture matrix.
+  A fresh macOS install used the bundled analyzer locks. The Ubuntu
+  [release run](https://github.com/SamMRoberts/sourceguard/actions/runs/51968915224)
+  also built twice and its downloaded archive passed SHA-256 verification.
+  The hosted macOS runner remains disabled by request. The Phase 2 gate
+  is ready for repository owners to require. Branch rules and public
+  release publication are outside this implementation.
