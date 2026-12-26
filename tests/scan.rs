@@ -168,9 +168,9 @@ fn operational_failure_takes_precedence_with_provenance() {
 }
 
 #[test]
-fn rejects_later_phase_flags() {
+fn rejects_unsupported_formats() {
     let root = project();
-    let out = command(root.path()).arg("--format=agent").output().unwrap();
+    let out = command(root.path()).arg("--format=xml").output().unwrap();
     assert_eq!(out.status.code(), Some(2));
     assert!(!out.stderr.is_empty());
 }

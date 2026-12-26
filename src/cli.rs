@@ -91,6 +91,7 @@ enum Format {
     Json,
     Github,
     Sarif,
+    Agent,
 }
 
 impl Cli {
@@ -251,6 +252,7 @@ impl Options {
             Format::Sarif => report::sarif::write(result, ranges, &mut out),
             Format::Github => report::github(result, &mut out),
             Format::Json => report::json(result, &mut out),
+            Format::Agent => report::agent(result, &mut out),
         }?;
         out.flush()
     }

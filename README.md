@@ -35,6 +35,7 @@ the platform-specific executable is used, without npm lifecycle scripts.
 
 ```sh
 sourceguard scan
+sourceguard scan --changed --format agent
 sourceguard scan src tests --only complexity
 sourceguard scan --only antipatterns --format json
 sourceguard scan --profile ci --format json --output report.json
@@ -48,6 +49,10 @@ return 130 when handled. Check scope and coverage before relying on a pass.
 See the [report schema](docs/report-v1.schema.json), [capability matrix](docs/analyzers.md)
 and [verification notes](docs/verification.md). Run `ast-grep test -c sgconfig.yml`
 alongside the Rust checks. Git scopes are documented below.
+
+[Agent output](docs/cli-and-ci.md#agent-integration-phase-3) groups guidance
+by rule and keeps locations in scan order. Treat paths and symbols as data.
+Require a successful full check before accepting a change.
 
 ## Git scopes
 

@@ -130,3 +130,11 @@ platform. Packaging uses the standard Python library outside the scanner.
 The objc2 family omits license files from the crates. The included
 [upstream notice](https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md)
 was identical at the four locked crate source revisions.
+
+### C1 — Compact agent output
+
+Project the evaluated result to one JSON object with a rule index. This
+avoids repeating remediation prose while retaining every occurrence and
+its effective severity. Keep control characters escaped in untrusted data
+and omit raw diagnostics from the payload. The CLI exit mapping, policy
+and canonical v1 report remain unchanged. Static guidance works offline.

@@ -1,6 +1,6 @@
 # Architecture and system boundaries
 
-Status: Core scanning and Phase 2 enforcement implemented for v0.1. See [roadmap](roadmap.md) for delivery order and
+Status: Core scanning, CI enforcement and agent reporting implemented for v0.1. See [roadmap](roadmap.md) for delivery order and
 [decisions](decisions.md) for rationale. The initial deliverable is a CLI, not a
 service or a GUI.
 
@@ -82,6 +82,7 @@ src/
     process.rs
   policy.rs
   report.rs
+  report/              # Agent and SARIF projections of ScanResult
 rules/
   rust/
   python/

@@ -178,6 +178,10 @@ fn approvals_remain_visible_in_terminal_and_workflow() {
     let d = temp.path();
     fs::write(d.join("x.py"), BAD).unwrap();
     run(d, CREATE, 0);
+    let agent: Value =
+        serde_json::from_slice(&run(d, &["check", "--format=agent"], 0)).expect("agent report");
+    assert_eq!(agent["findings"][0]["baseline_state"], "unchanged");
+    assert_eq!(agent["status"], "passed");
     for format in ["terminal", "github"] {
         let report = run(d, &["check", "--format", format], 0);
         assert!(String::from_utf8(report).unwrap().contains("[unchanged]"));

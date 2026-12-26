@@ -111,3 +111,14 @@ The Linux release test suite and the three rule snapshot suites also passed.
   The hosted macOS runner remains disabled by request. The Phase 2 gate
   is ready for repository owners to require. Branch rules and public
   release publication are outside this implementation.
+
+## Phase 3
+
+- C1. Revalidated all 61 existing Rust tests, rule snapshots, both profiles,
+  schemas and both installed Phase 2 binaries on the Phase 1 fixture matrix.
+  Agent CLI and baseline visibility tests failed first on an unknown format.
+  The unsupported-format regression now uses XML. Tests compare all six rules
+  with v1 JSON, repeat output, exercise escaped data and compare exits across
+  all five formats. The first agent self-scan reported CC001 at 14 in the
+  renderer. Replacing manual map writes with a typed Serde projection brought
+  it to 3 against the unchanged maximum of 10. The self-scan then passed.
