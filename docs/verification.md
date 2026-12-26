@@ -13,3 +13,6 @@ features with warnings denied, and locked tests across all targets and features.
   exact real analyzer probes, missing and mismatched tools, stream saturation,
   limits, timeout, process group cancellation and reaping. Manual format
   probes and exit observations are in analyzers.md.
+- A4. The missing Lizard module failed the new contract tests. Rust gates
+  now include pinned live metrics compared with generated CSV, missing files,
+  malformed and unmapped rows, CSV quoting and suppression rejection.

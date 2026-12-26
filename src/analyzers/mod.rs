@@ -92,3 +92,36 @@ impl Tools {
         })
     }
 }
+pub mod lizard;
+
+#[derive(Debug, Error)]
+pub enum AnalysisError {
+    #[error(transparent)]
+    Process(#[from] RunError),
+    #[error("analyzer I/O: {0}")]
+    Io(#[from] io::Error),
+    #[error("invalid analyzer output")]
+    Invalid,
+    #[error("analyzer failed or wrote diagnostics")]
+    Failed,
+    #[error("invalid snapshot input")]
+    Input,
+    #[error("possible analyzer suppression directive")]
+    Suppression,
+}
+fn source(cwd: &Path, name: &str) -> Result<String, AnalysisError> {
+    if name.starts_with('-') || Path::new(name).file_name() != Some(name.as_ref()) {
+        return Err(AnalysisError::Input);
+    }
+    let file = cwd.join(name);
+    if !file.symlink_metadata()?.is_file() {
+        return Err(AnalysisError::Input);
+    }
+    Ok(std::fs::read_to_string(file)?)
+}
+fn checked(output: std::process::Output) -> Result<Vec<u8>, AnalysisError> {
+    if !output.status.success() || !output.stderr.is_empty() {
+        return Err(AnalysisError::Failed);
+    }
+    Ok(output.stdout)
+}

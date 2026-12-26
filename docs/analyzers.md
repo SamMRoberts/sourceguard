@@ -123,3 +123,14 @@ ast-grep scan compact JSON gave an array, zero-based positions and byte
 offsets. A warning matched with exit 0. Error severity returned 1 with
 diagnostics. Ship warning rules only and gate in SourceGuard. Missing input
 gave 0 with stderr and an empty array. Reject unexpected diagnostics.
+
+### Lizard fixture provenance
+
+From tests/fixtures/metrics with the pinned venv, run
+`python -I -B -m lizard --csv sample.py sample.rs sample.ts` to reproduce
+tests/golden/metrics.csv. All three choose functions have CCN 2 and two
+parameters. NLOC and inclusive lines are 4 (1–4) in Python and 6 (1–6)
+in Rust and TypeScript. The adapter also passes --no-gitignore and accepts
+only explicit snapshot basenames. CSV cannot prove per-file processing for
+files without rows. Reject possible upstream `#lizard forgive` directives
+conservatively, including marker text inside literals.

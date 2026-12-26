@@ -68,3 +68,8 @@ Default to 30 seconds and 16 MiB per stream per invocation, adjustable via
 library Limits. These conservative bounds leave headroom over subsecond
 version probes and the 200 KB saturation fixture. No latency SLA.
 Python dependencies include pathspec (MPL-2.0) and Pygments (BSD-2-Clause), installed unmodified in the external environment.
+
+## A4 — Lizard CSV
+
+Use the csv crate (MIT or Unlicense) with typed fields and explicit row
+width, termination, path and line validation. Keep policy out of the adapter.

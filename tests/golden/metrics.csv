@@ -1,0 +1,3 @@
+4,2,16,2,4,"choose@1-4@sample.py","sample.py","choose","choose( a , b )",1,4
+6,2,25,2,6,"choose@1-6@sample.rs","sample.rs","choose","choose a : i32 , b : i32",1,6
+6,2,27,2,6,"choose@1-6@sample.ts","sample.ts","choose","choose ( a , b )",1,6
